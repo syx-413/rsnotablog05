@@ -11,67 +11,6 @@ body { /* Body */
   background: var(--bg); /* 使用var()函数将--bg变量应用于整个网站的主要背景 */
 }
   
-  /* Navbar */ /* 导航栏 */
-  
-  .Navbar { /* 导航栏 */
-  display: flex; /* 将导航栏的子元素排成一行 */
-  align-items: center; /* 将导航栏的子元素垂直居中 */
-  font-size: 16px; /* 导航栏的字体大小 */
-  position: fixed; /* 将导航栏固定在屏幕上方 */
-  top: 0; /* 将导航栏固定在屏幕上方 */
-  left: 0; /* 将导航栏固定在屏幕上方 */
-  z-index: 999; /* 将导航栏固定在屏幕上方 */
-  width: 100%; /* 将导航栏的宽度设置为100% */
-  height: 55px; /* 将导航栏的高度设置为50px */
-  padding: 10px 20px; /* 将导航栏的内边距设置为10px 20px */
-  /* Background blur stuff. */ /* 背景模糊效果 */
-  background-color: var(--bg-blur); /* 将导航栏的背景颜色设置为--bg-blur变量的值 */
-  -webkit-backdrop-filter: blur(20px); /* 使用-webkit-backdrop-filter属性为导航栏添加背景模糊效果 */
-  backdrop-filter: blur(20px); /* 使用backdrop-filter属性为导航栏添加背景模糊效果 */
-  overflow-x: auto; /* 将导航栏的子元素溢出部分设置为自动 */
-} 
-
-.Navbar a { /* 导航栏的链接 */
-  color: inherit; /* 将导航栏的链接的颜色设置为继承 */
-  text-decoration: none; /* 将导航栏的链接的文本装饰设置为无 */
-} 
-
-.Navbar a:last-child > .Navbar__Btn { /* 导航栏的最后一个链接的子元素 */
-  /* .nav padding 20px */ /* 将导航栏的内边距设置为20px */
-  margin-right: 20px; /* 将导航栏的外边距设置为20px */
-}
-
-.Navbar__Btn { /* 导航栏的按钮 */   
-  border-radius: 0.25rem; /* 将导航栏的按钮的边框半径设置为0.25rem */
-  padding: 0 6px; /* 将导航栏的按钮的内边距设置为0 6px */
-  line-height: 1.8125; /* 将导航栏的按钮的行高设置为1.8125 */
-  transition: background 30ms ease-in-out 0s; /* 将导航栏的按钮的背景颜色的过渡效果设置为30ms ease-in-out 0s */
-  /* For centering inline image */ /* 用于居中内联图像 */
-  display: flex; /* 将导航栏的按钮的子元素排成一行 */
-  align-items: center; /* 将导航栏的按钮的子元素垂直居中 */
-}
-
-.Navbar__Btn:hover { /* 导航栏的按钮的鼠标悬停效果 */
-  background: rgba(55, 53, 47, 0.08); 
-}
-
-.Navbar__Btn:active { /* 导航栏的按钮的鼠标按下效果 */
-  background: rgba(55, 53, 47, 0.16);
-}
-
-.Navbar__Btn > span { /* 导航栏的按钮的子元素 */
-  white-space: nowrap; /* 将导航栏的按钮的子元素的空白设置为不换行 */
-} 
-
-.Navbar__Btn > span:not(:first-child) { /* 导航栏的按钮的子元素的非第一个子元素 */
-  margin-left: 6px; 
-}
-
-.Navbar__Delim { /* 导航栏的分隔符 */
-  margin: 0 3px; 
-  color: rgba(55, 53, 47, 0.4);
-}
-
 /* Common */
 
 .Header,
@@ -302,25 +241,11 @@ body { /* Body */
   * {
     -webkit-tap-highlight-color: transparent;
   }
-  .Navbar {
-    box-shadow: rgba(15, 15, 15, 0.1) 0px 1px 0px, transparent 0px 0px 0px;
-  }
-  .Navbar__Btn {
-    font-size: 14px;
-  }
   .Header__Icon {
     font-size: 55px;
   }
   .Header__Cover > img {
     height: calc(30vh + 30px);
-  }
-}
-
-/* 用于不支持背景模糊效果的浏览器 */
-@supports (not (backdrop-filter: blur(20px))) and 
-  (not (-webkit-backdrop-filter: blur(20px))) {  
-  .Navbar { 
-    background-color: var(--bg);
   }
 }
 

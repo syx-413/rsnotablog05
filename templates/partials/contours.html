@@ -1,0 +1,19 @@
+<svg class="Contour" viewBox="0 0 560 330" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" aria-hidden="true">
+  <g stroke-width=".8">
+    <circle cx="383" cy="109" r="71"/>
+    <circle cx="383" cy="109" r="81" stroke-dasharray="1 4"/>
+    <path d="M383 0V225M274 109H560" stroke-dasharray="3 5"/>
+    <path d="M375 109h16m-8-8v16M30 30h14m-7-7v14M516 30h14m-7-7v14"/>
+  </g>
+  <circle cx="383" cy="109" r="3" fill="currentColor"/>
+  <g stroke-width="1.15">
+    {% for i in range(end=32) %}
+    <path d="M-4 {{ 185 + i * 5 }} C90 {{ 185 + i * 3 }} 115 {{ 45 + i * 8 }} 207 {{ 105 + i * 6 }} S327 {{ 276 + i }} 424 {{ 193 + i * 4 }} S536 {{ 117 + i * 6 }} 580 {{ 138 + i * 7 }}"/>
+    {% endfor %}
+  </g>
+  <g stroke-width=".85" stroke-dasharray="1 3">
+    {% for i in range(end=12) %}
+    <path d="M-5 {{ 262 + i * 5 }} Q125 {{ 30 + i * 6 }} 330 {{ 186 + i * 7 }} T590 {{ 166 + i * 4 }}"/>
+    {% endfor %}
+  </g>
+</svg>

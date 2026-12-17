@@ -1,0 +1,50 @@
+    <section class="Archive" aria-labelledby="archive-heading">
+      <div class="Archive__Head">
+        <h2 id="archive-heading">文章索引</h2>
+        <label hidden id="search-box">
+          <svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>
+          <input id="article-search" type="search" aria-label="搜索标题或标签" placeholder="搜索标题或标签">
+        </label>
+      </div>
+      {% set_global previous = "" %}
+      {% for page in pages %}
+        {% set day = page.date | split(pat="T") | first %}
+        {% set year = day | split(pat="-") | first | default(value="") %}
+        {% if loop.first or year != previous %}
+          {% if not loop.first %}</div></section>{% endif %}
+          <section class="Year"><h3>{% if year %}{{ year }}{% else %}未注明日期{% endif %}</h3><div>
+          {% set_global previous = year %}
+        {% endif %}
+        <article class="Entry">
+          <time datetime="{{ page.date }}">{{ day | split(pat="-") | slice(start=1) | join(sep=".") }}</time>
+          <h4><a href="{{ rootPath }}/{{ page.url }}">{{ page.title }}</a></h4>
+          <div class="ArticleItem__Tags">
+            {% for tag in page.tags %}
+            <a class="ArticleItem__Tag tag tag-{{ tag.color }}" href="{{ rootPath }}/tag/{{ tag.slug }}.html">{{ tag.name }}</a>
+            {% endfor %}
+          </div>
+        </article>
+        {% if loop.last %}</div></section>{% endif %}
+      {% else %}
+        <p>暂无文章</p>
+      {% endfor %}
+      <p hidden role="status" id="no-matches">没有匹配的文章，试试其他标题或标签。</p>
+    </section>
+  <script>
+    const box = document.getElementById('search-box');
+    const years = document.querySelectorAll('.Year');
+    box.hidden = !years.length;
+    box.querySelector('input').addEventListener('input', event => {
+      const query = event.target.value.trim().toLowerCase();
+      let count = 0;
+      for (const year of years) {
+        const before = count;
+        for (const entry of year.querySelectorAll('.Entry')) {
+          entry.hidden = !entry.textContent.toLowerCase().includes(query);
+          if (!entry.hidden) count++;
+        }
+        year.hidden = before === count;
+      }
+      document.getElementById('no-matches').hidden = count > 0;
+    });
+  </script>

@@ -12,6 +12,7 @@
 <link rel="stylesheet" type="text/css" href="{{ rootPath | default(value='.') }}/css/theme.css">
 <link rel="stylesheet" type="text/css" href="{{ rootPath | default(value='.') }}/css/notablog.css">
 <link rel="stylesheet" type="text/css" href="{{ rootPath | default(value='.') }}/css/CustomSetting.css">
+<link rel="stylesheet" href="{{ rootPath | default(value='.') }}/css/lines.css">
 <!-- Favicon -->
 {% if favicon %}
 <link rel="shortcut icon" href="{{ rootPath | default(value='.') }}/{{ favicon }}">
@@ -78,13 +79,37 @@
       return theme === "dark" ? "暗色" : "亮色";
     }
 
-    function getThemeSymbol(theme) {
-      return theme === "dark" ? "夜间" : "日间";
-    }
-
     function getOppositeTheme(theme) {
       return theme === "dark" ? "light" : "dark";
     }
+
+    const styleKey = "rsnotablog-style";
+    const root = document.documentElement;
+    function applyStyle(style, persist) {
+      root.dataset.style = style === "lines" ? "lines" : "moss";
+      if (persist) {
+        try { localStorage.setItem(styleKey, root.dataset.style); } catch (_) {}
+        const url = new URL(location.href);
+        if (url.searchParams.has("style")) {
+          url.searchParams.set("style", root.dataset.style);
+          try { history.replaceState(null, "", url); } catch (_) {}
+        }
+      }
+      const button = document.querySelector("[data-style-toggle]");
+      if (button) {
+        const lines = root.dataset.style === "lines";
+        button.title = lines ? "切换到苔藓绿" : "切换到线条风";
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-pressed", String(lines));
+        button.querySelector("span").textContent = lines ? "苔藓" : "线条";
+      }
+    }
+
+    let style = new URL(location.href).searchParams.get("style");
+    if (!style) {
+      try { style = localStorage.getItem(styleKey); } catch (_) {}
+    }
+    applyStyle(style, false);
 
     function syncThemeLinks(theme) {
       document.querySelectorAll("a[href]").forEach(function (link) {
@@ -94,8 +119,13 @@
         }
 
         try {
-          var url = new URL(href, window.location.href);
+          var url = new URL(href, document.baseURI);
+          if (!url.pathname.endsWith(".html")) return;
+          if (url.protocol !== location.protocol || url.host !== location.host) return;
           url.searchParams.set("theme", theme);
+          if (location.protocol === "file:" || location.search.includes("style=")) {
+            url.searchParams.set("style", root.dataset.style);
+          }
           link.setAttribute("href", url.pathname + url.search + url.hash);
         } catch (_) {}
       });
@@ -117,8 +147,6 @@
     function syncThemeControls(theme) {
       var buttons = document.querySelectorAll("[data-theme-toggle]");
       buttons.forEach(function (button) {
-        var icon = button.querySelector("[data-theme-icon]");
-        var label = button.querySelector("[data-theme-label]");
         var currentThemeLabel = getThemeLabel(theme);
         var nextThemeLabel = getThemeLabel(getOppositeTheme(theme));
 
@@ -126,8 +154,6 @@
         button.setAttribute("title", "当前主题：" + currentThemeLabel + "。点击切换到" + nextThemeLabel);
         button.setAttribute("data-theme-current", theme);
 
-        if (icon) icon.textContent = getThemeSymbol(theme);
-        if (label) label.textContent = currentThemeLabel;
       });
     }
 
@@ -147,7 +173,7 @@
 
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute("content", theme === "dark" ? "#101418" : "#fbfaf7");
+        meta.setAttribute("content", getComputedStyle(root).getPropertyValue("--surface-bg").trim());
       }
 
       if (shouldPersist) {
@@ -162,12 +188,22 @@
 
     window.__applyTheme = applyTheme;
     window.__toggleTheme = function () {
-      applyTheme(getResolvedTheme() === "dark" ? "light" : "dark", true);
+      applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
     };
 
     applyTheme(getResolvedTheme(), false);
 
     document.addEventListener("DOMContentLoaded", function () {
+      applyStyle(root.dataset.style, false);
+      const styleButton = document.querySelector("[data-style-toggle]");
+      if (styleButton) styleButton.addEventListener("click", () => {
+        applyStyle(root.dataset.style === "lines" ? "moss" : "lines", true);
+        applyTheme(root.dataset.theme, false);
+        window.dispatchEvent(new Event("resize"));
+      });
+      if (location.search.includes("style=") || (location.protocol === "file:" && root.dataset.style === "lines")) {
+        syncThemeLinks(root.dataset.theme);
+      }
       document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
         button.addEventListener("click", function () {
           window.__toggleTheme();

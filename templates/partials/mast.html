@@ -1,0 +1,9 @@
+    <header class="Mast">
+      <h1>{% if tagName %}<span class="Mast__Hash">#</span>{{ tagName }}{% else %}{{ siteMeta.title }}{% endif %}</h1>
+      <svg viewBox="0 0 260 64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        {% for i in range(end=6) %}
+        <path transform="translate(0 {{ i * 5 }})" d="M0 30H42Q52 30 60 22L70 12Q78 4 88 4H110Q120 4 128 12L138 22Q146 30 156 30H183Q193 30 201 22L211 12Q219 4 229 4H260"/>
+        {% endfor %}
+      </svg>
+      <div class="Mast__Count">{% if tagName %}标签归档{% else %}技术与生活{% endif %}<span>{{ pages | length }} 篇手记</span></div>
+    </header>

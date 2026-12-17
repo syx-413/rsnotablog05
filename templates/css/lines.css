@@ -1,0 +1,107 @@
+.Contour { display: none; }
+.Navbar__Tools button[data-style-toggle] {
+  width: auto;
+  padding-inline: 9px;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+@media (max-width: 480px) {
+  .Navbar__Tools [data-style-toggle] span { display: none; }
+}
+
+/* Ink and paper. Keep the reading mode independent of the palette. */
+html[data-style="lines"] {
+  --surface-bg: #fafbf8;
+  --text-strong: #162847;
+  --text-muted: #485b74;
+  --text-faint: #63738a;
+  --accent: #184dcc;
+  --line: color-mix(in srgb, var(--accent) 34%, var(--surface-bg));
+  --border-subtle: var(--line);
+  --border-color: var(--line);
+  --surface-elevated: var(--surface-bg);
+  --surface-muted: var(--surface-bg);
+  --accent-soft: color-mix(in srgb, var(--accent) 7%, transparent);
+  --nav-bg: color-mix(in srgb, var(--surface-bg) 85%, transparent);
+  --nav-border: var(--line);
+  --nav-hover: var(--accent-soft);
+  --nav-shadow: none;
+  --shadow-soft: none;
+  --code-bg: color-mix(in srgb, var(--accent) 4%, var(--surface-bg));
+  --color-text-default: var(--text-strong);
+  --color-bg-default: var(--surface-bg);
+}
+html[data-style="lines"][data-theme="dark"] {
+  --surface-bg: #0d182b;
+  --text-strong: #edf4ff;
+  --text-muted: #b6c8e4;
+  --text-faint: #97accb;
+  --accent: #86bbff;
+}
+html[data-style="lines"] {
+  & ::selection { background: var(--accent); color: var(--surface-bg); }
+  & .Navbar { box-shadow: none; border-color: var(--accent); }
+  & .Navbar__Home svg { stroke-width: 1.4; }
+  & .Navbar [data-style-toggle] { color: var(--accent); }
+  & .Mast { border-bottom: 1px solid var(--accent); position: relative; }
+  & .Mast h1 { font: 400 clamp(46px, 7vw, 88px)/1.08 Georgia, serif; letter-spacing: -.055em; }
+  & .Mast svg { stroke-width: 1.15; }
+  & .Mast::after, & .Mast::before {
+    content: "";
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    bottom: -7px;
+    background: linear-gradient(var(--accent) 0 0) center/1px 100% no-repeat,
+                linear-gradient(var(--accent) 0 0) center/100% 1px no-repeat;
+  }
+  & .Mast::before { left: -6px; }
+  & .Mast::after { right: -6px; }
+  & .Lead { border-color: var(--accent); }
+  & .Journal .Lead__Art {
+    border: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--accent);
+    background: radial-gradient(circle, var(--line) .75px, transparent 1px) center/16px 16px;
+  }
+  & .Lead__Art svg:not(.Contour) { display: none; }
+  & .Lead__Art .Contour { display: block; }
+  & .Lead__Art img { opacity: 0; transition: opacity .25s ease; }
+  & .Lead__Art:is(:hover,:focus-visible) img { opacity: 1; transform: none; }
+  & .Kicker::before, & .PostHead time::before {
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+  & .Lead h2, & .PostHead h1 { font-weight: 620; }
+  & .Journal .Lead__Link { color: var(--accent); border-bottom: 1px solid; }
+  & .Archive__Head label { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  & .Archive__Head label:focus-within { border-color: var(--accent); }
+  & .Year { border-color: var(--accent); }
+  & .Year h3 { font: 400 clamp(24px, 3vw, 36px)/1.2 var(--mono); }
+  & .Entry + .Entry { border-top-style: dashed; }
+  & .Entry h4 { font-weight: 500; }
+  & .Entry:hover { background: var(--accent-soft); }
+  & .ArticleItem__Tags .ArticleItem__Tag {
+    background: transparent;
+    border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+    border-radius: 2px;
+  }
+  & .Topics a[aria-current] { outline: 1px solid currentColor; outline-offset: 2px; }
+  & .PostHead::after { border-color: var(--accent); }
+  & .PostHead__Cover img, & .Bookmark, & .PageRoot .Code, & .PageRoot .Callout,
+  & .PageRoot .TableOfContents {
+    box-shadow: none !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 0 !important;
+  }
+  & .PageRoot .Bookmark:hover { border-color: var(--accent) !important; }
+  & .PageRoot .Heading { border-color: var(--line); }
+  & .PageRoot blockquote { border-left: 2px solid var(--accent); }
+  & .Footer { color: var(--text-muted); }
+}
+@media (min-width: 761px) {
+  html[data-style="lines"] .Year > div { border-left: 1px solid var(--line); padding-left: 24px; }
+}

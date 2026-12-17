@@ -1,0 +1,27 @@
+<header class="Header PostHead">
+  {% if post.cover %}
+  <div class="PostHead__Cover">
+    <img src="{{ post.cover }}" alt="" onerror="this.parentElement.remove()">
+  </div>
+  {% endif %}
+  <h1>
+    {% if post.iconUrl %}
+      {% if post.iconUrl is starting_with("http") or post.iconUrl is starting_with("data:") %}
+        <img src="{{ post.iconUrl }}" alt="">
+      {% else %}
+        <span aria-hidden="true">{{ post.iconUrl }}</span>
+      {% endif %}
+    {% endif %}
+    {{ post.title }}
+  </h1>
+  {% if post.date or post.tags %}
+  <div class="PostHead__Meta ArticleItem__Tags">
+    {% if post.date %}
+      <time datetime="{{ post.date }}">{{ post.date | split(pat="T") | first }}</time>
+    {% endif %}
+    {% for tag in post.tags %}
+      <a href="{{ rootPath }}/tag/{{ tag.slug }}.html" class="ArticleItem__Tag tag tag-{{ tag.color }}">{{ tag.name }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</header>

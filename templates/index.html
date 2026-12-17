@@ -1,42 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="zh-CN">
 <head>
   {% include "partials/head.html" %}
-  <title>
-    {{ siteMeta.title }}
-  </title>
+  <title>{{ siteMeta.title }}</title>
   <meta property="og:type" content="blog">
   <meta property="og:title" content="{{ siteMeta.title }}">
+  <link rel="stylesheet" href="./css/journal.css">
 </head>
-
 <body>
   {% include "partials/navbar.html" %}
-  <header class="Header Header--Index">
-    {% if siteMeta.cover %}
-      <div class="Header__Cover">
-        <img src="{{ siteMeta.cover }}">
+  <main class="Journal">
+    {% include "partials/mast.html" %}
+
+    {% for page in pages %}
+    {% if loop.first %}
+    <article class="Lead">
+      <div class="Lead__Text">
+        <div class="Kicker">最新发布 <time datetime="{{ page.date }}">{{ page.date | split(pat="T") | first }}</time></div>
+        <h2><a href="./{{ page.url }}">{{ page.title }}</a></h2>
+        <div class="ArticleItem__Tags">
+          {% for tag in page.tags %}
+          <a class="ArticleItem__Tag tag tag-{{ tag.color }}" href="./tag/{{ tag.slug }}.html">{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+        {% if page.preview %}<p>{{ page.preview }}</p>{% endif %}
+        <a class="Lead__Link" href="./{{ page.url }}">阅读全文 <span aria-hidden="true">↗</span></a>
       </div>
-    {% endif %}
-    <div class="Header__Spacer {% if not siteMeta.cover %}Header__Spacer--NoCover{% endif %}">
-    </div>
-    {% if siteMeta.iconUrl %}
-      <div class="Header__Icon">
-        {% if siteMeta.iconUrl is starting_with("http") %}
-          <span><img class="inline-img-icon" src="{{ siteMeta.iconUrl }}"></span>
-        {% else %}
-          <span class="inline-img-icon">{{ siteMeta.iconUrl }}</span>
+      <a class="Lead__Art" href="./{{ page.url }}" aria-label="阅读{{ page.title }}">
+        {% include "partials/contours.html" %}
+        <svg viewBox="0 0 560 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <rect width="560" height="320" fill="#f1e9cc"/>
+          <circle cx="383" cy="128" r="83" fill="#cbd651"/>
+          <path d="M0 180Q100 80 245 178T560 130V320H0Z" fill="#a5b263"/>
+          <path d="M0 240Q130 270 315 202T560 225V320H0Z" fill="#394b2b"/>
+          {% for i in range(end=17) %}
+          <path transform="translate(0 {{ i * 7 }})" d="M0 212Q140 175 310 247T560 240" stroke="#eeecca" fill="none"/>
+          {% endfor %}
+        </svg>
+        {% if page.cover or siteMeta.cover %}
+        <img src="{% if page.cover %}{{ page.cover }}{% else %}{{ siteMeta.cover }}{% endif %}" alt="" onerror="this.remove()">
         {% endif %}
-      </div>
+      </a>
+    </article>
     {% endif %}
-    <h1 class="Header__Title">
-      {{ siteMeta.title }}
-    </h1>
-  </header>
-  
-  {% include "partials/articleList.html" %}
+    {% endfor %}
 
+    {% include "partials/archive.html" %}
+  </main>
   {% include "partials/footer.html" %}
-</body>
 
+</body>
 </html>

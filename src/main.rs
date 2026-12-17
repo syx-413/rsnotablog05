@@ -980,7 +980,7 @@ async fn main() -> Result<()> {
             color,
         });
     }
-    all_tags.sort_by(|a, b| b.count.cmp(&a.count));
+    all_tags.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.cmp(&b.name)));
 
     let processed_posts_by_id: HashMap<String, PostMetadata> = processed_posts
         .into_iter()
@@ -1003,15 +1003,8 @@ async fn main() -> Result<()> {
         let safe_tag_name = slugify(&tag_name);
         let filename = format!("public/tag/{}.html", safe_tag_name);
 
-        let tag_site_meta = SiteMeta {
-            title: format!("Tag: {}", tag_name),
-            icon_url: None,
-            cover: None,
-            pages: tag_posts.clone(),
-        };
-
         let mut context = tera::Context::new();
-        context.insert("siteMeta", &tag_site_meta);
+        context.insert("siteMeta", &site_meta);
         context.insert("tagName", &tag_name);
         context.insert("pages", &tag_posts);
         context.insert("allTags", &all_tags);

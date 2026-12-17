@@ -1,36 +1,72 @@
-<nav class="Navbar">
-  <a href="{{ rootPath | default(value='.') }}/index.html">
-    <div class="Navbar__Btn">
-      {% if siteMeta.iconUrl %}
-        {% if siteMeta.iconUrl is starting_with("http") or siteMeta.iconUrl is starting_with("data:") %}
-          <span><img class="inline-img-icon" src="{{ siteMeta.iconUrl }}"></span>&nbsp;
-        {% else %}
-          <span class="inline-img-icon">{{ siteMeta.iconUrl }}</span>&nbsp;
-        {% endif %}
+<nav class="Navbar" aria-label="主导航">
+  <div class="Navbar__Inner">
+    <a class="Navbar__Home" href="{{ rootPath | default(value='.') }}/index.html">
+      <svg width="36" height="26" viewBox="0 0 36 26" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+        {% for i in range(end=4) %}
+        <path transform="translate(0 {{ i * 4 }})" d="M0 12H5C12 12 11 2 18 2S24 12 31 12H36"/>
+        {% endfor %}
+      </svg>
+      首页
+    </a>
+    <button type="button" class="Navbar__Menu" aria-expanded="false" aria-controls="nav-links" aria-label="栏目菜单">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 16h18"/></svg>
+    </button>
+    <div class="Navbar__Links" id="nav-links">
+      {% for page in siteMeta.pages %}
+      {% if page.publish and page.inMenu %}
+      <a href="{{ rootPath | default(value='.') }}/{{ page.url }}">{{ page.title }}</a>
       {% endif %}
-      <span>Home</span>
+      {% endfor %}
     </div>
-  </a>
-  {% for page in siteMeta.pages %}
-  {% if page.publish and page.inMenu %}
-  <span class="Navbar__Delim">&centerdot;</span>
-  <a href="{{ rootPath | default(value='.') }}/{{ page.url }}">
-    <div class="Navbar__Btn">
-      {% if page.iconUrl %}
-        {% if page.iconUrl is starting_with("http") or page.iconUrl is starting_with("data:") %}
-          <span><img class="inline-img-icon" src="{{ page.iconUrl }}"></span>&nbsp;
-        {% else %}
-          <span class="inline-img-icon">{{ page.iconUrl }}</span>&nbsp;
-        {% endif %}
-      {% endif %}
-      <span>{{ page.title }}</span>
+    <div class="Navbar__Tools">
+      <a href="{{ rootPath | default(value='.') }}/index.html#article-search" aria-label="搜索全部文章" title="搜索全部文章">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      </a>
+      <button type="button" data-style-toggle aria-label="切换到线条风">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8 12 3 21 8 12 13Z M3 12l9 5 9-5 M3 16l9 5 9-5"/></svg>
+        <span>线条</span>
+      </button>
+      <button type="button" data-theme-toggle aria-label="切换明暗主题">
+        <svg class="Navbar__Moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9.1 9.1 0 1 0 10 10Z"/></svg>
+        <svg class="Navbar__Sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+      </button>
     </div>
-  </a>
-  {% endif %}
-  {% endfor %}
-  <div class="Navbar__Spacer"></div>
-  <button class="Navbar__Btn Navbar__ThemeToggle" type="button" data-theme-toggle>
-    <span class="Navbar__ThemeToggleIcon" data-theme-icon>日间</span>
-    <span data-theme-label>亮色</span>
-  </button>
+  </div>
 </nav>
+<script>
+  (() => {
+    const nav = document.querySelector('.Navbar');
+    const menu = nav.querySelector('.Navbar__Menu');
+    const links = nav.querySelector('.Navbar__Links');
+    const path = location.pathname.replace(/\/$/, '/index.html');
+    for (const link of nav.querySelectorAll('.Navbar__Home, .Navbar__Links a')) {
+      if (new URL(link.href).pathname === path) link.setAttribute('aria-current', 'page');
+    }
+    function close() {
+      menu.setAttribute('aria-expanded', 'false');
+    }
+    menu.addEventListener('click', () => {
+      menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+        close();
+        menu.focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!menu.contains(event.target)) close();
+    });
+    nav.addEventListener('focusout', event => {
+      if (!nav.contains(event.relatedTarget)) close();
+    });
+    // Long Notion page names can require a menu even on a wide screen.
+    function fit() {
+      nav.classList.remove('is-compact');
+      nav.classList.toggle('is-compact', links.scrollWidth > links.clientWidth + 1);
+    }
+    fit();
+    window.addEventListener('resize', fit);
+    document.fonts.ready.then(fit);
+  })();
+</script>
