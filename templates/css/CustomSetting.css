@@ -766,7 +766,8 @@ a {
 
 .Bookmark__Content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 16px;
   align-items: stretch;
   padding: 16px;
@@ -780,6 +781,8 @@ a {
 }
 
 .Bookmark__Title {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 700 !important;
   font-size: 0.95rem;
   color: var(--text-color);
@@ -824,9 +827,8 @@ a {
 .Bookmark__Link {
   font-size: 0.78rem;
   color: inherit;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin: 0 !important;
 }
 
@@ -863,6 +865,10 @@ a {
 }
 
 @media (max-width: 900px) {
+  .ColumnList:has(.Bookmark) {
+    flex-direction: column !important;
+  }
+
   .Column {
     min-width: 100% !important;
     padding: 0 !important;
@@ -1069,7 +1075,7 @@ html[data-theme="dark"] .TableOfContents {
   }
 
   .Bookmark__Content {
-    grid-template-columns: 1fr;
+    grid-auto-flow: row;
   }
 
   .Bookmark__Thumbnail {
@@ -1210,4 +1216,105 @@ html[data-theme="dark"] .TableOfContents {
   background: transparent !important;
   border-color: rgba(255, 255, 255, 0.05) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Keep mixed Notion columns intact. */
+.ColumnList:has(> .Column > .Bookmark):not(:has(> .Column > :not(.Bookmark, .Paragraph:empty))) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  margin-block: 20px;
+
+  & > .Column { display: contents; }
+  & > .Column > .Paragraph:empty { display: none; }
+
+  & > .Column > .Bookmark {
+    margin: 0;
+    border-radius: 12px;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 3%);
+  }
+
+  & .Bookmark > a {
+    display: grid;
+    height: 100%;
+  }
+
+  & .Bookmark__Content:not(:has(.Bookmark__Thumbnail, .Bookmark__Desc)) {
+    padding: 14px 12px;
+
+    & .Bookmark__Info {
+      position: relative;
+      padding-left: 30px;
+      min-height: 48px;
+    }
+
+    & .Bookmark__Icon {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+    }
+
+    & .Bookmark__Title {
+      font-size: 0.82rem;
+      margin-bottom: 4px;
+    }
+
+    & .Bookmark__Meta { margin-top: 0; }
+    & .Bookmark__Link { font-size: 0.65rem; }
+  }
+}
+
+.Mention {
+  color: var(--text-color);
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0 0.15em;
+}
+
+.NotionTabs {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block: 1em;
+  gap: 4px;
+}
+
+.NotionTabs > input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.NotionTabs > label {
+  cursor: pointer;
+  padding: 0.45em 0.8em;
+  overflow-wrap: anywhere;
+  color: var(--text-faint);
+  border-bottom: 2px solid transparent;
+}
+
+.NotionTabs > input:focus-visible + label {
+  outline: 2px solid var(--accent);
+}
+
+.NotionTabs > input:checked + label {
+  color: var(--text-color);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.NotionTabs > .TabPanel {
+  display: none;
+  order: 1;
+  width: 100%;
+  min-width: 0;
+  padding-block: 0.5em;
+}
+
+.NotionTabs > input:checked + label + .TabPanel {
+  display: block;
 }

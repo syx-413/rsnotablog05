@@ -966,14 +966,15 @@ dependencies = [
 
 [[package]]
 name = "notionrs"
-version = "0.27.0"
+version = "0.32.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3cbd0b122b9d040ec173ddf928629b6aefe86f533afdb6c9433e09a61f6de9c2"
+checksum = "4295c105ee6a840b7b5e049100dc29fe1722dba8d0a74ec89421f9029bf5745b"
 dependencies = [
  "bytes",
  "futures",
  "notionrs_macro",
  "notionrs_types",
+ "percent-encoding",
  "reqwest",
  "serde",
  "serde_json",
@@ -996,9 +997,9 @@ dependencies = [
 
 [[package]]
 name = "notionrs_types"
-version = "0.20.0"
+version = "0.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78c9580885282ddbc6296d29dd9d741d47a15c8e896db385d01461cf385f1190"
+checksum = "7a1d3b885f74e27dccecda7e6b370fc8c245ff522df07d6a891a74d508ffcd92"
 dependencies = [
  "notionrs_macro",
  "serde",
@@ -1428,6 +1429,7 @@ dependencies = [
  "futures",
  "notionrs",
  "notionrs_types",
+ "reqwest",
  "serde",
  "serde_json",
  "tera",

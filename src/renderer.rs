@@ -208,11 +208,21 @@ impl HtmlRenderer {
                     .trim_start_matches("https://")
                     .trim_start_matches("http://")
                     .trim_end_matches("/");
-                let host = display_url.split('/').next().unwrap_or(display_url);
+                let host = display_url
+                    .split(['/', '?', '#'])
+                    .next()
+                    .unwrap_or(display_url);
 
-                if title.is_empty() {
-                    title = url.clone();
+                if title.is_empty() || title == url {
+                    // Prefer the Notion caption, then a local label, then the domain.
+                    let label = include_str!("../templates/bookmarks.tsv")
+                        .lines()
+                        .filter_map(|line| line.split_once('\t'))
+                        .find_map(|(link, name)| (link == url).then_some(name))
+                        .unwrap_or(host);
+                    title = Self::escape_html(label);
                 }
+                let host_label = Self::escape_html(host.trim_start_matches("www."));
 
                 let desc_html = if !desc.is_empty() {
                     format!("<div class=\"Bookmark__Desc\">{}</div>", desc)
@@ -245,7 +255,7 @@ impl HtmlRenderer {
                             {}
                         </div>
                     </a></div>",
-                    url, title, desc_html, icon_url, host, display_url, thumb_html
+                    url, title, desc_html, icon_url, host, host_label, thumb_html
                 )
             }
             Block::Toggle { toggle } => {
@@ -344,7 +354,13 @@ impl HtmlRenderer {
                 "<div class=\"SyncedBlock\">".to_string()
             }
             Block::Template { .. } => String::new(), // Templates are not rendered
-            _ => format!("<!-- Unsupported block type: {:?} -->", block),
+            Block::Unsupported { unsupported } if unsupported.block_type == "copy_indicator" => {
+                String::new()
+            }
+            _ => format!(
+                "<a class=\"BlockFallback\" href=\"https://notion.so/{}\">在 Notion 中查看此内容</a>",
+                Self::escape_html(&block_id.replace('-', ""))
+            ),
         }
     }
 
@@ -388,13 +404,51 @@ impl HtmlRenderer {
                         equation.expression
                     ));
                 }
-                _ => {} // Handle mentions if needed
+                RichText::Mention {
+                    mention,
+                    plain_text,
+                    href,
+                    annotations,
+                } => {
+                    use notionrs_types::object::rich_text::mention::Mention;
+                    let mut label = if plain_text.trim().is_empty() {
+                        Self::escape_html(&mention.to_string())
+                    } else {
+                        Self::escape_html(plain_text)
+                    };
+                    if annotations.bold {
+                        label = format!("<strong>{label}</strong>");
+                    }
+                    if annotations.italic {
+                        label = format!("<em>{label}</em>");
+                    }
+                    let target = href
+                        .as_ref()
+                        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
+                        .cloned()
+                        .or_else(|| {
+                            let id = match mention {
+                                Mention::Page { page } => &page.id,
+                                Mention::Database { database } => &database.id,
+                                _ => return None,
+                            };
+                            Some(format!("https://www.notion.so/{}", id.replace('-', "")))
+                        });
+                    if let Some(url) = target {
+                        html.push_str(&format!(
+                            r#"<a class="Mention" href="{}">{label}</a>"#,
+                            Self::escape_html(&url)
+                        ));
+                    } else {
+                        html.push_str(&format!(r#"<span class="Mention">{label}</span>"#));
+                    }
+                }
             }
         }
         html
     }
 
-    fn render_emoji_and_icon(icon: &EmojiAndIcon) -> String {
+    pub fn render_emoji_and_icon(icon: &EmojiAndIcon) -> String {
         match icon {
             EmojiAndIcon::Emoji(emoji) => {
                 format!(

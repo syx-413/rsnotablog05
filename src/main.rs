@@ -1,10 +1,9 @@
+mod blocks;
 mod renderer;
 
 use anyhow::{Context, Result};
-use futures::TryStreamExt;
 use futures::stream::{self, StreamExt};
 use notionrs::Client;
-use notionrs::PaginateExt;
 use notionrs_types::prelude::*;
 use renderer::{HtmlRenderer, TocEntry};
 use serde::{Deserialize, Serialize};
@@ -153,26 +152,6 @@ fn extract_icon_url(icon: &EmojiAndIcon) -> Option<String> {
 
 type GenericPageProperties = HashMap<String, PageProperty>;
 
-async fn get_block_children_all(client: &Client, block_id: &str) -> Result<Vec<BlockResponse>> {
-    let crate_result = client
-        .get_block_children()
-        .block_id(block_id)
-        .into_stream()
-        .try_collect::<Vec<BlockResponse>>()
-        .await;
-
-    match crate_result {
-        Ok(blocks) => Ok(blocks),
-        Err(err) => {
-            eprintln!(
-                "Warning: notionrs get_block_children failed for block {}: {}. Skipping this block's children...",
-                block_id, err
-            );
-            Ok(Vec::new())
-        }
-    }
-}
-
 async fn query_child_database_json(
     client: &Client,
     database_or_data_source_id: &str,
@@ -299,11 +278,30 @@ fn normalize_notion_id(id: &str) -> String {
     id.trim().replace('-', "").to_lowercase()
 }
 
-async fn collect_toc_entries(client: &Client, block_id: &str) -> Result<Vec<TocEntry>> {
-    let mut entries = Vec::new();
-    let results = get_block_children_all(client, block_id).await?;
+struct BlockCache {
+    http: reqwest::Client,
+    rows: HashMap<String, Arc<Vec<BlockResponse>>>,
+    visiting: std::collections::HashSet<String>,
+    tab_group: usize,
+}
 
-    for block_res in results {
+async fn collect_toc_entries(block_id: &str, cache: &mut BlockCache) -> Result<Vec<TocEntry>> {
+    if cache.rows.contains_key(block_id) {
+        return Ok(Vec::new());
+    }
+    let results = blocks::children(&cache.http, block_id).await?;
+    collect_children(block_id, results, cache).await
+}
+
+async fn collect_children(
+    block_id: &str,
+    mut results: Vec<BlockResponse>,
+    cache: &mut BlockCache,
+) -> Result<Vec<TocEntry>> {
+    let mut entries = Vec::new();
+    cache.visiting.insert(normalize_notion_id(block_id));
+
+    for block_res in &mut results {
         match &block_res.block {
             Block::Heading1 { heading_1 } => entries.push(TocEntry {
                 level: 1,
@@ -328,12 +326,43 @@ async fn collect_toc_entries(client: &Client, block_id: &str) -> Result<Vec<TocE
             _ => {}
         }
 
+        if let Block::SyncedBlock { synced_block } = &block_res.block
+            && let Some(source) = &synced_block.synced_from
+        {
+            let source_id = &source.block_id;
+            if cache.visiting.contains(&normalize_notion_id(source_id)) {
+                eprintln!("Warning: cyclic synced block {source_id}");
+                block_res.has_children = false;
+                continue;
+            }
+            match Box::pin(collect_toc_entries(source_id, cache)).await {
+                Ok(nested) => {
+                    entries.extend(nested);
+                    block_res.has_children = true;
+                    continue;
+                }
+                Err(err)
+                    if !cache.visiting.contains(&normalize_notion_id(source_id))
+                        && err
+                            .downcast_ref::<reqwest::Error>()
+                            .and_then(|e| e.status())
+                            .is_some_and(|s| matches!(s.as_u16(), 403 | 404)) =>
+                {
+                    eprintln!("Warning: synced source {source_id} unavailable");
+                    block_res.has_children = false;
+                    continue;
+                }
+                Err(err) => return Err(err),
+            }
+        }
         let is_database = matches!(block_res.block, Block::ChildDatabase { .. });
         if block_res.has_children && !is_database {
-            entries.extend(Box::pin(collect_toc_entries(client, &block_res.id)).await?);
+            entries.extend(Box::pin(collect_toc_entries(&block_res.id, cache)).await?);
         }
     }
 
+    cache.visiting.remove(&normalize_notion_id(block_id));
+    cache.rows.insert(block_id.to_owned(), Arc::new(results));
     Ok(entries)
 }
 
@@ -500,14 +529,20 @@ async fn get_page_html(
     client: &Client,
     page_id: &str,
     toc_entries: &[TocEntry],
+    cache: &mut BlockCache,
 ) -> Result<(String, String)> {
     let mut html = String::new();
     let mut plain_text = String::new();
 
     let mut list_stack: Vec<&str> = Vec::new();
-    let results = get_block_children_all(client, page_id).await?;
+    // Multiple synced copies can render the same source within one article.
+    let results = cache
+        .rows
+        .get(page_id)
+        .context("缺少已读取的内容块")?
+        .clone();
 
-    for block_res in results {
+    for block_res in results.iter() {
         let block = &block_res.block;
 
         // 处理列表分组
@@ -549,6 +584,47 @@ async fn get_page_html(
             (None, None) => {}
         }
 
+        if let Block::SyncedBlock { synced_block } = block
+            && synced_block.synced_from.is_some()
+            && !block_res.has_children
+        {
+            html.push_str(r#"<div class="SyncedBlock">同步内容暂不可用</div>"#);
+            continue;
+        }
+
+        if let Block::Tab { .. } = block {
+            cache.tab_group += 1;
+            let group = cache.tab_group;
+            html.push_str(r#"<div class="NotionTabs">"#);
+            let tabs = cache.rows.get(&block_res.id).cloned().unwrap_or_default();
+            for (index, tab) in tabs.iter().enumerate() {
+                let mut label = String::new();
+                if let Block::Paragraph { paragraph } = &tab.block {
+                    if let Some(icon) = &paragraph.icon {
+                        label.push_str(&HtmlRenderer::render_emoji_and_icon(icon));
+                    }
+                    label.push_str(&HtmlRenderer::render_rich_text(&paragraph.rich_text));
+                }
+                if label.trim().is_empty() {
+                    label = format!("选项 {}", index + 1);
+                }
+                let checked = if index == 0 { " checked" } else { "" };
+                html.push_str(&format!(r#"<input type="radio" name="tabs-{group}" id="tab-{group}-{index}"{checked}><label for="tab-{group}-{index}">{label}</label><div class="TabPanel">"#));
+                if !matches!(tab.block, Block::Paragraph { .. }) {
+                    html.push_str(&HtmlRenderer::render_block(&tab.block, &tab.id));
+                }
+                if tab.has_children {
+                    let (body, text) =
+                        Box::pin(get_page_html(client, &tab.id, toc_entries, cache)).await?;
+                    html.push_str(&body);
+                    plain_text.push_str(&text);
+                }
+                html.push_str("</div>");
+            }
+            html.push_str("</div>");
+            continue;
+        }
+
         let block_html_content: String;
 
         // 处理目录与 ChildDatabase 的内容渲染
@@ -578,8 +654,16 @@ async fn get_page_html(
                         html.push_str("<div class=\"Toggle__Content\">\n");
                     }
 
+                    let children_id = match block {
+                        Block::SyncedBlock { synced_block } => synced_block
+                            .synced_from
+                            .as_ref()
+                            .map(|source| &source.block_id)
+                            .unwrap_or(&block_res.id),
+                        _ => &block_res.id,
+                    };
                     let (children_html, children_text) =
-                        Box::pin(get_page_html(client, &block_res.id, toc_entries)).await?;
+                        Box::pin(get_page_html(client, children_id, toc_entries, cache)).await?;
                     html.push_str(&children_html);
 
                     if let Block::Toggle { .. } = block {
@@ -613,7 +697,7 @@ async fn get_page_html(
 
                 if block_res.has_children && !is_database {
                     let (children_html, children_text) =
-                        Box::pin(get_page_html(client, &block_res.id, toc_entries)).await?;
+                        Box::pin(get_page_html(client, &block_res.id, toc_entries, cache)).await?;
                     // 对于普通的有子节点的 block，保持缩进
                     html.push_str("<div style=\"margin-left: 20px;\">");
                     html.push_str(&children_html);
@@ -761,9 +845,11 @@ async fn main() -> Result<()> {
     fs::create_dir_all("public")?;
 
     // 4. 并发处理每篇文章
+    let http = blocks::client(&notion_token)?;
     let concurrency_limit = 5;
     let mut posts_stream = stream::iter(all_posts)
         .map(|(page_id, mut meta)| {
+            let http = http.clone();
             let client = Arc::clone(&client);
             let tera = Arc::clone(&tera);
             let site_meta = site_meta.clone();
@@ -774,15 +860,19 @@ async fn main() -> Result<()> {
                 }
 
                 println!(">>> 正在处理: {} ({})", meta.title, page_id);
-                let toc_entries = collect_toc_entries(&client, &page_id).await?;
-                let result = get_page_html(&client, &page_id, &toc_entries).await;
-                let (content_html, plain_text) = match result {
-                    Ok(res) => res,
-                    Err(e) => {
-                        eprintln!("!!! 处理 '{}' (ID: {}) 失败: {}", meta.title, page_id, e);
-                        return Ok(None);
-                    }
+                let mut cache = BlockCache {
+                    http,
+                    rows: HashMap::new(),
+                    visiting: Default::default(),
+                    tab_group: 0,
                 };
+                let toc_entries = collect_toc_entries(&page_id, &mut cache)
+                    .await
+                    .with_context(|| format!("读取文章失败: {} ({page_id})", meta.title))?;
+                let (content_html, plain_text) =
+                    get_page_html(&client, &page_id, &toc_entries, &mut cache)
+                        .await
+                        .with_context(|| format!("渲染文章失败: {} ({page_id})", meta.title))?;
 
                 let preview = if plain_text.chars().count() > 150 {
                     format!("{}...", plain_text.chars().take(150).collect::<String>())
@@ -826,14 +916,26 @@ async fn main() -> Result<()> {
 
     let mut processed_posts = Vec::new();
     let mut posts_meta_for_index = Vec::new();
+    let mut failures = 0;
     while let Some(res) = posts_stream.next().await {
-        if let Ok(Some((page_id, meta))) = res {
-            processed_posts.push((page_id.clone(), meta.clone()));
-            if meta.in_list {
-                posts_meta_for_index.push(meta);
+        match res {
+            Ok(None) => continue,
+            Err(err) => {
+                failures += 1;
+                eprintln!("文章生成失败: {err:#}");
+            }
+            Ok(Some((page_id, meta))) => {
+                processed_posts.push((page_id.clone(), meta.clone()));
+                if meta.in_list {
+                    posts_meta_for_index.push(meta);
+                }
             }
         }
     }
+    anyhow::ensure!(
+        failures == 0,
+        "{failures} 篇文章生成失败，保留原有首页和标签页"
+    );
 
     // 重新排序，因为并發處理會打亂順序
     posts_meta_for_index.sort_by(|a, b| b.date.cmp(&a.date));

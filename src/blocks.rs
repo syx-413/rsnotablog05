@@ -1,0 +1,258 @@
+use anyhow::{Context, Result};
+use notionrs_types::prelude::BlockResponse;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tokio::time::{Duration, Instant, sleep_until};
+
+#[derive(Deserialize)]
+struct Page {
+    results: Vec<Value>,
+    has_more: bool,
+    next_cursor: Option<String>,
+}
+
+fn parse_blocks(rows: Vec<Value>) -> Vec<BlockResponse> {
+    // Old columns may omit the ratio. Split the remaining width equally.
+    let columns = rows.iter().filter(|r| r["type"] == "column");
+    let count = columns.clone().count();
+    let widths = columns.filter_map(|r| r["column"]["width_ratio"].as_f64().filter(|w| *w > 0.0));
+    let missing = count - widths.clone().count();
+    let remaining = 1.0 - widths.sum::<f64>();
+    let ratio = if missing > 0 && remaining > 0.0 {
+        remaining / missing as f64
+    } else {
+        1.0 / count.max(1) as f64
+    };
+    rows.into_iter()
+        .filter_map(|mut row| {
+            if row["type"] == "column"
+                && row["column"].is_object()
+                && !row["column"]["width_ratio"]
+                    .as_f64()
+                    .is_some_and(|w| w > 0.0)
+            {
+                row["column"]["width_ratio"] = json!(ratio);
+            }
+            match BlockResponse::deserialize(&row) {
+                Ok(block) => Some(block),
+                Err(err) => {
+                    eprintln!(
+                        "Warning: block {} ({}) failed to parse: {err}",
+                        row["id"], row["type"]
+                    );
+                    // Keep the original ID and child flag so recursion still works.
+                    let obj = row.as_object_mut()?;
+                    let kind = obj.insert("type".into(), json!("unsupported"))?;
+                    obj.insert("unsupported".into(), json!({"block_type":kind}));
+                    serde_json::from_value(row).ok()
+                }
+            }
+        })
+        .collect()
+}
+
+pub fn client(token: &str) -> Result<reqwest::Client> {
+    use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
+    let mut auth = HeaderValue::from_str(&format!("Bearer {token}"))?;
+    auth.set_sensitive(true);
+    let mut headers = HeaderMap::new();
+    headers.insert(AUTHORIZATION, auth);
+    headers.insert("notion-version", HeaderValue::from_static("2026-03-11"));
+    Ok(reqwest::Client::builder()
+        .default_headers(headers)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(60))
+        .build()?)
+}
+
+pub async fn children(client: &reqwest::Client, id: &str) -> Result<Vec<BlockResponse>> {
+    static NEXT: tokio::sync::Mutex<Option<Instant>> = tokio::sync::Mutex::const_new(None);
+    let url = format!("https://api.notion.com/v1/blocks/{id}/children");
+    let mut cursor: Option<String> = None;
+    let mut rows = Vec::new();
+    let mut retries = 0;
+    loop {
+        {
+            let mut next = NEXT.lock().await;
+            if let Some(deadline) = *next {
+                sleep_until(deadline).await;
+            }
+            *next = Some(Instant::now() + Duration::from_millis(370));
+        }
+        let mut request = client.get(&url).query(&[("page_size", 100)]);
+        if let Some(value) = &cursor {
+            request = request.query(&[("start_cursor", value)]);
+        }
+        let response = request.send().await?;
+        if response.status() == 429 && retries < 4 {
+            let delay = response
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(0)
+                .max(1 << retries);
+            retries += 1;
+            eprintln!("Notion 429: {id}, retry {retries}/4 in {delay}s");
+            let mut next = NEXT.lock().await;
+            *next = (*next).max(Some(Instant::now() + Duration::from_secs(delay)));
+            continue;
+        }
+        let page: Page = serde_json::from_slice(&response.error_for_status()?.bytes().await?)?;
+        rows.extend(page.results);
+        if !page.has_more {
+            return Ok(parse_blocks(rows));
+        }
+        cursor = Some(
+            page.next_cursor
+                .context("Missing Notion pagination cursor")?,
+        );
+        retries = 0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use notionrs_types::prelude::Block;
+
+    fn column(id: &str, data: Value) -> Value {
+        json!({
+            "object":"block", "id":id, "type":"column", "column":data,
+            "parent":{"type":"block_id","block_id":"parent"},
+            "created_time":"2024-01-01T00:00:00Z","last_edited_time":"2024-01-01T00:00:00Z",
+            "created_by":{"object":"user","id":"user"},
+            "last_edited_by":{"object":"user","id":"user"},
+            "has_children":true,"in_trash":false
+        })
+    }
+
+    #[test]
+    fn fills_missing_widths_without_overwriting_explicit_ratios() {
+        let rows = parse_blocks(vec![
+            column("a", json!({})),
+            column("b", json!({"width_ratio":0.5})),
+            column("c", json!({"width_ratio":null})),
+        ]);
+        let widths: Vec<_> = rows
+            .iter()
+            .map(|row| match &row.block {
+                Block::Column { column } => column.width_ratio,
+                _ => panic!("expected a column"),
+            })
+            .collect();
+        assert_eq!(widths, [0.25, 0.5, 0.25]);
+    }
+
+    #[test]
+    fn preserves_unknown_container_and_siblings() {
+        let mut unknown = column("b", json!({}));
+        unknown["type"] = json!("future_type");
+        let rows = parse_blocks(vec![
+            column("a", json!({})),
+            unknown,
+            column("c", json!({})),
+        ]);
+        assert_eq!(
+            rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["a", "b", "c"]
+        );
+        assert!(rows[1].has_children);
+        assert!(matches!(&rows[1].block, Block::Unsupported { .. }));
+    }
+
+    #[test]
+    fn malformed_metadata_does_not_drop_valid_rows() {
+        let rows = parse_blocks(vec![Value::Null, column("ok", json!({}))]);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, "ok");
+    }
+
+    fn fixture(id: &str, kind: &str, data: Value, children: bool) -> BlockResponse {
+        let mut row = column(id, json!({}));
+        row.as_object_mut().unwrap().remove("column");
+        row["type"] = json!(kind);
+        row[kind] = data;
+        row["has_children"] = json!(children);
+        serde_json::from_value(row).unwrap()
+    }
+
+    fn cache() -> crate::BlockCache {
+        crate::BlockCache {
+            http: reqwest::Client::new(),
+            rows: Default::default(),
+            visiting: Default::default(),
+            tab_group: 0,
+        }
+    }
+
+    #[test]
+    fn mention_escapes_labels_and_rejects_script_links() {
+        let item = serde_json::from_value(json!({
+            "type":"mention", "mention":{"type":"page","page":{"id":"ab-cd"}},
+            "annotations":{"bold":true,"italic":false,"underline":false,"strikethrough":false,"code":false,"color":"default"},
+            "plain_text":"<A&B>", "href":"javascript:alert(1)"
+        })).unwrap();
+        let html = crate::HtmlRenderer::render_rich_text(&[item]);
+        assert!(html.contains("https://www.notion.so/abcd"));
+        assert!(html.contains("<strong>&lt;A&amp;B&gt;</strong>"));
+        assert!(!html.contains("javascript:"));
+    }
+
+    #[tokio::test]
+    async fn synced_copies_share_tabs_but_have_independent_controls() {
+        let mut cache = cache();
+        let source = fixture("tabs", "tab", json!({}), true);
+        cache.rows.insert("original".into(), vec![source].into());
+        let labels = ["a", "b"].map(|id| {
+            fixture(
+                id,
+                "paragraph",
+                json!({"color":"default","rich_text":[]}),
+                true,
+            )
+        });
+        cache.rows.insert("tabs".into(), Vec::from(labels).into());
+        for key in ["a", "b"] {
+            cache.rows.insert(
+                key.into(),
+                vec![fixture("line", "divider", json!({}), false)].into(),
+            );
+        }
+        let copies = ["one", "two"].map(|id| {
+            fixture(
+                id,
+                "synced_block",
+                json!({"synced_from":{"type":"block_id","block_id":"original"}}),
+                false,
+            )
+        });
+        crate::collect_children("page", Vec::from(copies), &mut cache)
+            .await
+            .unwrap();
+        let (html, _) = crate::get_page_html(&crate::Client::new("test"), "page", &[], &mut cache)
+            .await
+            .unwrap();
+        assert_eq!(html.matches("class=\"Divider\"").count(), 4);
+        assert_eq!(html.matches(" checked").count(), 2);
+        assert!(html.contains("tab-1-1") && html.contains("tab-2-1"));
+    }
+
+    #[tokio::test]
+    async fn cyclic_sync_stops_at_placeholder() {
+        let mut cache = cache();
+        let cycle = fixture(
+            "cycle",
+            "synced_block",
+            json!({"synced_from":{"type":"block_id","block_id":"page"}}),
+            true,
+        );
+        crate::collect_children("page", vec![cycle], &mut cache)
+            .await
+            .unwrap();
+        let (html, _) = crate::get_page_html(&crate::Client::new("test"), "page", &[], &mut cache)
+            .await
+            .unwrap();
+        assert!(html.contains("同步内容暂不可用"));
+    }
+}
