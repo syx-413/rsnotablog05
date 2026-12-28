@@ -34,15 +34,7 @@
 1.  Duplicate [这个 Notion 模板](https://www.notion.so/b6fcf809ca5047b89f423948dce013a0) 到你的工作区。
 2.  创建一个 Notion Integration，并获取 `Internal Integration Token`。
 3.  在 Notion 中将该数据库 Share 给你的 Integration。
-4.  修改 `notablog05/test-blog/config.json` (或在代码中指定路径)：
-
-```json
-{
-  "url": "https://www.notion.so/your-database-id",
-  "notionToken": "secret_your_notion_token",
-  "theme": "pure-ejs"
-}
-```
+4.  用环境变量 `NOTION_TOKEN` 和 `DATABASE_ID` 指定 Integration 令牌和数据库 ID。GitHub Actions 使用同名仓库 Secrets。请勿将令牌提交到仓库。
 
 ### 3. 运行生成
 
@@ -60,6 +52,18 @@ cargo run
 - **本地预览**：直接用浏览器打开 `rsnotablog05/public/index.html`。
 - **部署**：将 `public` 文件夹内容推送到 GitHub Pages、Vercel 或 Netlify。
 
+### 5. 用 Vercel 同步 GitHub Pages
+
+GitHub Actions 生成一次站点，将 `public/` 的内容和 [Vercel 配置](deploy/vercel.json) 发布到 `syx-413/syx-413.github.io` 的 `gh-pages` 分支。GitHub Pages 和 Vercel 共用这份静态产物。
+
+1. 在 [Vercel 新建项目](https://vercel.com/new)，通过 GitHub 导入 `syx-413/syx-413.github.io`。选择发布仓库，避免重复构建 Rust 源码。
+2. 框架选 Other，根目录保留仓库根目录，输出目录设为 `.`。构建和安装命令均留空，保留原有 `.html` 链接。
+3. 确认 Production Branch 为 `gh-pages`，点击 Deploy。无需为 Vercel 配置 GitHub Actions 的任何凭据。
+4. 以后在源仓库运行现有 Actions 工作流。如果生成内容有变化，发布分支的新提交会触发 Vercel 部署。单独修改 Notion 内容不会触发 Git 推送。
+5. 初次部署后对照两个域名的首页、标签页和一篇带中文路径的文章，检查样式、图表和搜索。
+
+参考 [Vercel 静态站点构建配置](https://vercel.com/docs/builds/configure-a-build) 和 [Git 自动部署](https://vercel.com/docs/git)。
+
 ## 文章中的图表与代码
 
 在 Notion 中选择代码块语言，生成文章后即可点击图表放大查看。
@@ -73,6 +77,43 @@ cargo run
 HDL 框图展示端口方向与总线范围，不进行电路综合。WaveDrom 支持 JSON5 写法，不执行 JavaScript 生成器。图表脚本随站点发布，部署时请保留 `public/assets/` 目录。
 
 文章图片支持点击放大、滚轮缩放、拖动和方向键切换。按 Esc 关闭预览。
+
+### 交互式工程图表
+
+直接打开 [工程图表测试页](engineering-test.html)，展开示例源码并复制到 Notion 的 JSON 代码块。每个代码块放一个对象。浏览器按需加载本地 Plotly.js 或 SVG.js，无需 TeX。
+
+| 配置 | 用法 |
+| --- | --- |
+| `plot: "function"` / `"waveform"` | `series` 中每条曲线提供 `expr`，或等长的 `x`、`y` 数组。用 `range` 指定自变量范围，`samples` 指定 2 到 10000 个采样点。 |
+| `plot: "bode"` / `"nyquist"` | 用 `num`、`den` 表示连续时间传递函数的分子与分母，系数按 s 的幂次从高到低排列。`range` 为正角频率区间，单位 rad/s。 |
+| `circuit: "buck"` / `"boost"` | `vin` 为正输入电压，`duty` 为 0.05 到 0.95 的占空比。播放开关过程或手动选择导通、关断。 |
+
+表达式可使用 `x` 或 `t`、`pi`、四则运算、乘方 `^`、括号以及 sin、cos、tan、exp、log、log10、sqrt、abs、floor、ceil、square、triangle 等函数。乘法需要显式写出 `*`，角度使用弧度。
+
+奈奎斯特图展示采样区间内的正负频率响应，未处理虚轴极点绕行或自动判稳。电流路径动画演示理想连续导通模式下的主回路，忽略电容纹波电流与器件损耗，不进行瞬态仿真。
+
+### 电路图与 GitHub Actions
+
+在 Notion 新建一个纯文本代码块，粘贴完整的 `circuitikz` 或 `tikzpicture` 环境。每个代码块放一张图，不需要文档头。普通数学公式继续使用 Notion 的公式块。
+
+```latex
+\begin{circuitikz}
+  \draw (0,0) to[R,l=$R$] (3,0) to[C,l=$C$] (3,-2) -- (0,-2);
+\end{circuitikz}
+```
+
+可复制的示例有 [Buck](examples/buck.tex)、[MOSFET](examples/mosfet.tex) 和 [IGBT 半桥](examples/igbt.tex)。
+
+GitHub Actions 自动安装 Node 依赖并运行示例测试，随后运行 Rust 生成器和 `npm run circuits`，最后发布 `public/`。无需系统 TeX。每张图由 node-tikzjax 通过 WebAssembly 单独编译，使用其自带的宏包和字体。建议使用英文或数学符号标注。编译失败或超过 30 秒时保留源码，详细信息见构建日志。
+
+本地预览使用 Node.js 22 或更新版本。在仓库根目录运行以下命令即可生成 `target/circuit-preview/index.html`，无需 Notion 凭据。
+
+```sh
+npm ci --ignore-scripts
+npm test
+```
+
+本地生成完整博客时，在 `cargo run --locked` 后运行 `npm run circuits`。只运行 Rust 时电路保留为源码。SVG 缓存在 `target/circuit-cache/`，按源码、编译脚本和依赖锁文件复用。
 
 ## 📂 项目结构
 

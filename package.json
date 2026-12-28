@@ -1,0 +1,11 @@
+{
+  "name": "rsnotablog-diagrams",
+  "private": true,
+  "dependencies": {
+    "node-tikzjax": "1.0.5"
+  },
+  "scripts": {
+    "circuits": "node scripts/render-circuits.cjs",
+    "test": "node scripts/test-signals.cjs && node scripts/test-circuits.cjs"
+  }
+}

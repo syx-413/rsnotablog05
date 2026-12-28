@@ -1,0 +1,6 @@
+\begin{circuitikz}
+  \draw (0,0) node[nmos,bodydiode] (Q) {};
+  \draw (Q.D) to[L,l=$L$] ++(0,2) node[vcc] {$V_{DC}$};
+  \draw (Q.S) node[ground] {};
+  \draw (Q.G) -- ++(-1,0) node[left] {$PWM$};
+\end{circuitikz}

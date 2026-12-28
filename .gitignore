@@ -2,3 +2,8 @@
 /public
 fix.md
 lc.md
+/node_modules/
+
+/.vercel/
+.env*
+!.env.example

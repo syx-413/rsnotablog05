@@ -37,17 +37,8 @@
     <!-- Scripts for Prism.js and KaTeX -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.11.1/katex.min.js"></script>
-    <script>
-      // Auto-render block equations
-      document.querySelectorAll('.equation-block').forEach(function(el) {
-          katex.render(el.textContent, el, { displayMode: true });
-      });
-      // Auto-render inline equations
-      document.querySelectorAll('.equation-inline').forEach(function(el) {
-          katex.render(el.textContent, el, { displayMode: false });
-      });
-    </script>
+    <script defer src="{{ rootPath | default(value='.') }}/assets/katex/katex.min.js"></script>
+    <script defer src="{{ rootPath | default(value='.') }}/assets/equations.js"></script>
   </body>
   </html>
   

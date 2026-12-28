@@ -1,0 +1,8 @@
+\begin{circuitikz}
+  \draw (0,2) node[nigbt] (Q1) {} (0,-1) node[nigbt] (Q2) {};
+  \draw (Q1.C) -- ++(0,0.6) node[vcc] {$V_{DC}$};
+  \draw (Q1.E) -- (0,0.5) -- (Q2.C);
+  \draw (0,0.5) to[short,*-o] (2,0.5) node[right] {$V_o$};
+  \draw (Q2.E) node[ground] {};
+  \draw (Q1.G) node[left] {$G_1$} (Q2.G) node[left] {$G_2$};
+\end{circuitikz}

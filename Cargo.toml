@@ -13,3 +13,6 @@ anyhow = "1"
 tera = "1"
 futures = "0.3.32"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "query"] }
+regex = "1"
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }

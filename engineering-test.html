@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工程图表实验室</title>
+<link rel="stylesheet" href="templates/css/theme.css">
+<link rel="stylesheet" href="templates/css/CustomSetting.css">
+<link rel="stylesheet" href="templates/css/lines.css">
+<style>
+body { margin:0; background:var(--surface-bg); color:var(--text-strong); font:16px/1.65 system-ui,sans-serif }
+main { width:min(890px,94%); margin:36px auto 80px }
+header,nav {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;gap:8px}
+h1 { font-size:clamp(22px,4vw,34px); margin:0 }
+nav button {background:var(--code-bg);color:inherit;border:1px solid var(--border-subtle);border-radius:8px;padding:8px;cursor:pointer}
+p { color:var(--text-muted); margin:12px 0; font-size:14px }
+</style>
+</head>
+<body>
+<main class="PageRoot">
+<header><h1>工程图表实验室</h1><nav>
+<button onclick="const d=document.documentElement.dataset;d.theme=d.theme==='light'?'dark':'light'">深浅色</button>
+<button onclick="const d=document.documentElement.dataset;d.style=d.style==='lines'?'moss':'lines'">切换风格</button>
+</nav></header>
+<p>展开源码即可复制到 Notion 的 JSON 代码块。曲线支持悬停读数、框选缩放、双击复位。</p>
+<pre class="Code"><code class="language-json">{
+  "circuit": "buck", "title": "Buck · 降压变换器",
+  "vin": 48, "duty": 0.25
+}</code></pre>
+<pre class="Code"><code class="language-json">{
+  "circuit": "boost", "title": "Boost · 升压变换器",
+  "vin": 12, "duty": 0.5
+}</code></pre>
+<p>虚线表示主电流路径，未画出电容纹波电流。播放以 4 秒为一个开关周期，输出为理想连续导通模式下的稳态平均值。</p>
+<pre class="Code"><code class="language-json">{
+  "plot": "waveform", "title": "50 Hz 基波与三次谐波",
+  "range": [0, 0.06], "ylabel": "电压 (V)",
+  "series": [
+    {"name":"基波","expr":"sin(2*pi*50*t)"},
+    {"name":"叠加三次谐波","expr":"sin(2*pi*50*t)+0.2*sin(2*pi*150*t)"}
+  ]
+}</code></pre>
+<pre class="Code"><code class="language-json">{
+  "plot": "function", "title": "阻尼振荡与包络",
+  "range": [0, 5],
+  "series": [
+    {"name":"响应","expr":"exp(-x)*cos(9*x)"},
+    {"name":"包络","expr":"exp(-x)"}
+  ]
+}</code></pre>
+<pre class="Code"><code class="language-json">{
+  "plot": "waveform", "title": "采样数据 · 阶跃响应",
+  "xlabel": "时间 (ms)", "ylabel": "电压 (V)",
+  "series": [{"name":"测量值","x":[0,1,2,3,4,5,6,7],"y":[0,1.8,3.1,4.2,4.8,5.2,5.1,5]}]
+}</code></pre>
+<p>下方两图采用同一传递函数 G(s) = 100 / (s² + 4s + 100)，系数按降幂排列，频率单位为 rad/s。</p>
+<pre class="Code"><code class="language-json">{
+  "plot": "bode", "title": "Bode · 二阶低通",
+  "num": [100], "den": [1,4,100], "range": [0.1,1000]
+}</code></pre>
+<pre class="Code"><code class="language-json">{
+  "plot": "nyquist", "title": "Nyquist · 二阶低通",
+  "num": [100], "den": [1,4,100], "range": [0.1,1000]
+}</code></pre>
+</main>
+<script src="templates/assets/wavedrom/json5.min.js"></script>
+<script src="templates/assets/plotly/plotly-basic.min.js"></script>
+<script src="templates/assets/plotly/signals.js"></script>
+<script src="templates/assets/svgjs/svg.min.js"></script>
+<script src="templates/assets/svgjs/converters.js"></script>
+<script src="templates/assets/engineering.js"></script>
+<script src="templates/assets/code-copy.js"></script>
+</body>
+</html>

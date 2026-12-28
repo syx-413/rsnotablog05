@@ -280,7 +280,7 @@ impl HtmlRenderer {
             Block::Equation { equation } => {
                 format!(
                     "<div class=\"Equation\"><div class=\"equation-block\">{}</div></div>",
-                    equation.expression
+                    Self::escape_html(&equation.expression)
                 )
             }
             Block::Divider { .. } => "<div class=\"Divider\"></div>".to_string(),
@@ -401,7 +401,7 @@ impl HtmlRenderer {
                 RichText::Equation { equation, .. } => {
                     html.push_str(&format!(
                         "<span class=\"equation-inline\">{}</span>",
-                        equation.expression
+                        Self::escape_html(&equation.expression)
                     ));
                 }
                 RichText::Mention {

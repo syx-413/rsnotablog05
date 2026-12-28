@@ -3,8 +3,24 @@
 {% if mermaid %}
 <script defer src="{{ rootPath | default(value='.') }}/assets/pele/pele.js"></script>
 {% endif %}
+{% set plot = post.content is matching('class="language-(json5?|plaintext)">[^<]*plot(&quot;|&#39;)?[[:space:]]*:') %}
+{% set power = post.content is matching('class="language-(json5?|plaintext)">[^<]*circuit(&quot;|&#39;)?[[:space:]]*:') %}
+{% if wave or plot or power %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/wavedrom/json5.min.js"></script>
+{% endif %}
+{% if plot %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/plotly/plotly-basic.min.js"></script>
+<script defer src="{{ rootPath | default(value='.') }}/assets/plotly/signals.js"></script>
+{% endif %}
+{% if power %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/svgjs/svg.min.js"></script>
+<script defer src="{{ rootPath | default(value='.') }}/assets/svgjs/converters.js"></script>
+{% endif %}
+{% if plot or power %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/engineering.js"></script>
+{% endif %}
 {% if wave %}
-{% for file in ["json5.min", "default", "dark", "wavedrom.min"] %}
+{% for file in ["default", "dark", "wavedrom.min"] %}
 <script defer src="{{ rootPath | default(value='.') }}/assets/wavedrom/{{ file }}.js"></script>
 {% endfor %}
 {% endif %}

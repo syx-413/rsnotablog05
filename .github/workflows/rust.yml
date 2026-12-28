@@ -11,9 +11,6 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
-  DATABASE_ID: ${{ secrets.DATABASE_ID }}
-  # NOTION_PAGE_URL: ${{ secrets.NOTION_PAGE_URL }}
 
 jobs:
   build:
@@ -22,10 +19,37 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: Install diagram compiler
+      run: npm ci --ignore-scripts
+
+    - uses: actions/cache@v4
+      with:
+        path: target/circuit-cache
+        key: circuits-${{ hashFiles('package-lock.json', 'scripts/compile-circuit.cjs') }}-${{ github.run_id }}
+        restore-keys: |
+          circuits-${{ hashFiles('package-lock.json', 'scripts/compile-circuit.cjs') }}-
+
+    - name: Test circuit rendering
+      run: npm test
+
     - name: Build and Generate Site
+      env:
+        NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        DATABASE_ID: ${{ secrets.DATABASE_ID }}
+      run: cargo run --locked
+
+    - name: Render TikZ and CircuitikZ as static SVG
+      run: npm run circuits
+
+    - name: Prepare static site for GitHub Pages and Vercel
       run: |
-        cargo build 
-        cargo run 
+        test -s public/index.html
+        cp deploy/vercel.json public/vercel.json
 
     - name: Deploy to GitHub Pages
       uses: JamesIves/github-pages-deploy-action@v4

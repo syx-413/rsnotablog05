@@ -1,0 +1,24 @@
+const assert = require('node:assert/strict');
+const { compileSignal, response } = require('../templates/assets/plotly/signals.js');
+const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-9, a + ' != ' + b);
+
+near(compileSignal('sin(2*pi*50*t)')(0.005), 1);
+near(compileSignal('-x^2 + 2^-2')(3), -8.75);
+near(compileSignal('exp(-x)*cos(9*x)')(0), 1);
+near(compileSignal('sqrt(abs(x))')(-9), 3);
+assert.throws(() => compileSignal('window.alert(1)'));
+assert.throws(() => compileSignal('sin(t'));
+assert.throws(() => response([1], [0], [1]));
+const [corner] = response([1], [1,1], [1]);
+near(corner.re, .5);
+near(corner.im, -.5);
+near(corner.db, -3.01029995664);
+near(corner.phase, -45);
+const [resonance] = response([100],[1,4,100],[10]);
+near(resonance.re, 0);
+near(resonance.im, -2.5);
+near(resonance.phase, -90);
+near(resonance.db, 7.95880017344);
+const sweep = response([1],[1,3,3,1],[.1,1,2,10,1000]);
+near(sweep.at(-1).phase, -3 * Math.atan(1000) * 180 / Math.PI);
+console.log('Signal and frequency response tests passed');

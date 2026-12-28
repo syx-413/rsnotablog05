@@ -1,0 +1,8 @@
+\begin{circuitikz}[american]
+  \draw (0,0) to[V,invert,l=$V_{in}$] (0,3)
+        to[nos,l=$S_1$] (3,3)
+        to[L,l=$L$, *-*] (6,3) -- (8,3)
+        to[R,l=$R_L$] (8,0) -- (0,0);
+  \draw (3,0) to[D,l=$D_1$, *-] (3,3);
+  \draw (6,3) to[C,l=$C$, -*] (6,0);
+\end{circuitikz}

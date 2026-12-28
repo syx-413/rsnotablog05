@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KaTeX 公式兼容性测试</title>
+<link rel="stylesheet" href="templates/assets/katex/katex.min.css">
+<link rel="stylesheet" href="templates/assets/equations.css">
+<link rel="stylesheet" href="templates/css/CustomSetting.css">
+<link rel="stylesheet" href="templates/css/lines.css">
+<style>
+body { margin:0; background:var(--surface-bg); color:var(--text-strong); font:16px/1.65 system-ui,sans-serif }
+main { width:min(880px,92%); margin:36px auto 80px }
+header,nav,h2 { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+header,h2 { justify-content:space-between }
+h1 { font-size:clamp(24px,4vw,36px); margin:6px 0 }
+h2 { font-size:16px; margin:0 0 12px }
+small,summary { color:var(--text-muted); font-size:14px }
+strong,output { color:var(--accent); font-size:14px }
+article { margin:16px 0; padding:20px; border:1px solid var(--border-subtle); border-radius:12px }
+button,textarea { font:inherit; color:inherit; background:var(--code-bg); border:1px solid var(--border-subtle); border-radius:8px; padding:6px 12px }
+button,summary { cursor:pointer }
+textarea,pre { box-sizing:border-box; width:100%; font:14px/1.6 monospace; padding:12px; background:var(--code-bg); white-space:pre-wrap; overflow-wrap:anywhere }
+details { margin-top:14px }
+[data-math-error], .fail { color:#d56245 }
+</style>
+</head>
+<body>
+<main>
+<header><div><strong id="version">KaTeX</strong><h1>公式兼容性测试</h1></div>
+<nav><button id="theme">切换深浅色</button><button id="styleSwitch">切换风格</button></nav></header>
+<small id="report">正在检查本地资源…</small>
+<article>
+<h2>试写公式 <output id="status"></output></h2>
+<textarea id="input" aria-label="LaTeX 源码" rows="3" spellcheck="false">P = \frac{3}{2}(u_d i_d + u_q i_q)</textarea>
+<small>输入公式本身，无需 $ 定界符。下方示例可载入此处编辑。</small>
+<div class="equation-block" id="preview"></div>
+<small id="error"></small>
+</article>
+<section id="cases"></section>
+</main>
+<script src="templates/assets/katex/katex.min.js"></script>
+<script src="templates/assets/equations.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+$('theme').onclick = () => root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+$('styleSwitch').onclick = () => root.dataset.style = root.dataset.style === 'lines' ? 'moss' : 'lines';
+$('version').textContent = 'KaTeX  ' + (window.katex?.version || '加载失败');
+function preview() {
+  const el = $('preview');
+  $('status').textContent = renderEquation(el, $('input').value) ? '渲染成功' : '保留源码';
+  $('error').textContent = el.dataset.mathError || '';
+}
+$('input').oninput = preview;
+preview();
+const raw = String.raw;
+const cases = [
+  ['行内公式', raw`e^{i\pi}+1=0`, 'inline'],
+  ['不等式与上下标', raw`0 < f_0 < \frac{f_s}{2},\qquad |x[n]|\leq A_{\max}`],
+  ['三相功率与多行对齐', raw`\begin{aligned}P&=\tfrac32(u_di_d+u_qi_q)\\Q&=\tfrac32(u_qi_d-u_di_q)\end{aligned}`],
+  ['Park 变换', raw`\begin{bmatrix}i_d\\i_q\end{bmatrix}=\begin{bmatrix}\cos\theta & \sin\theta\\-\sin\theta & \cos\theta\end{bmatrix}\begin{bmatrix}i_\alpha\\i_\beta\end{bmatrix}`],
+  ['离散傅里叶变换', raw`X[k]=\sum_{n=0}^{N-1}x[n]e^{-j2\pi kn/N}`],
+  ['积分与极限', raw`\int_{-\infty}^{\infty} e^{-x^2}\,dx=\sqrt{\pi},\quad \lim_{x\to0}\frac{\sin x}{x}=1`],
+  ['分段函数与中文', raw`u(t)=\begin{cases}0 & t<0\quad\text{未导通}\\1 & t\ge 0\quad\text{导通}\end{cases}`],
+  ['逻辑运算', raw`Y=\overline{A\cdot B}\oplus C,\qquad Q_{n+1}=D_n`],
+  ['向量与特殊字体', raw`\boldsymbol{\omega}\times\vec{r},\quad\mathcal{F}\{x(t)\},\quad\mathbb{R}^{m\times n}`],
+  ['工程单位', raw`V_{\mathrm{DC}}=800\,\mathrm{V},\quad f_{\mathrm{sw}}=20\,\mathrm{kHz},\quad T_s=50\,\mu\mathrm{s}`],
+  ['长公式 · 横向滚动', raw`H(z)=\frac{\sum_{k=0}^{M}b_k z^{-k}}{1+\sum_{k=1}^{N}a_k z^{-k}}=\frac{b_0+b_1z^{-1}+b_2z^{-2}+\cdots+b_Mz^{-M}}{1+a_1z^{-1}+a_2z^{-2}+\cdots+a_Nz^{-N}}\quad\Longrightarrow\quad y[n]=\sum_{k=0}^M b_k x[n-k]-\sum_{k=1}^N a_k y[n-k]`],
+  ['异常公式 · 预期保留源码', raw`\frac{1}{`, 'invalid'],
+  ['异常后的正常公式', raw`\TeX\quad\KaTeX\quad\LaTeX`]
+];
+let passed = 0;
+for (const [name, source, mode] of cases) {
+  const card = document.createElement('article');
+  card.innerHTML = '<h2><span></span><output></output></h2><div></div><details><summary>查看源码</summary><pre></pre><button>载入编辑</button></details>';
+  card.querySelector('span').textContent = name;
+  const formula = document.createElement('span');
+  formula.className = mode === 'inline' ? 'equation-inline' : 'equation-block';
+  if (mode === 'inline') card.querySelector('div').append('欧拉恒等式 ', formula, ' 出现在正文中。');
+  else card.querySelector('div').replaceWith(formula);
+  if (mode !== 'inline') formula.style.display = 'block';
+  const ok = renderEquation(formula, source);
+  const pass = mode === 'invalid' ? !ok && formula.textContent === source : ok && !!formula.querySelector('.katex');
+  const out = card.querySelector('output');
+  out.textContent = pass ? (ok ? '通过' : '回退正常') : '请检查';
+  if (pass) passed++; else out.className = 'fail';
+  card.querySelector('pre').textContent = source;
+  card.querySelector('button').onclick = () => {
+    $('input').value = source;
+    preview();
+    $('input').focus();
+    window.scrollTo(0, 0);
+  };
+  $('cases').append(card);
+}
+document.fonts.ready.then(() => {
+  const fonts = [...document.fonts].filter(f => f.family.startsWith('KaTeX') && f.status === 'loaded');
+  $('report').textContent = passed + ' / ' + cases.length + ' 项符合预期 · 已加载 ' + fonts.length + ' 个本地数学字体字形集';
+});
+</script>
+</body>
+</html>

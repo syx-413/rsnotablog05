@@ -1,4 +1,5 @@
 mod blocks;
+mod images;
 mod renderer;
 
 use anyhow::{Context, Result};
@@ -493,7 +494,7 @@ async fn render_view_page(
 
     let output_path = format!("public/view/{}.html", slugify(&view.name));
     let html = tera.render("view.html", &context)?;
-    fs::write(&output_path, html)?;
+    images::write_page(&output_path, html).await?;
     println!(">>> 已生成实验 View 页面: {}", output_path);
 
     if let Err(err) = client
@@ -520,7 +521,7 @@ async fn render_view_directory(
     context.insert("views", items);
     context.insert("rootPath", "..");
     let html = tera.render("viewIndex.html", &context)?;
-    fs::write("public/view/index.html", html)?;
+    images::write_page("public/view/index.html", html).await?;
     println!(">>> 已生成 View 目录页: public/view/index.html");
     Ok(())
 }
@@ -685,7 +686,9 @@ async fn get_page_html(
             }
             _ => {
                 html.push_str(&block_html_content);
-                if !block_html_content.trim().is_empty() {
+                if !block_html_content.trim().is_empty()
+                    && !matches!(block, Block::Image { .. } | Block::File { .. })
+                {
                     plain_text.push_str(&block.to_string());
                     plain_text.push(' ');
                 }
@@ -907,7 +910,7 @@ async fn main() -> Result<()> {
                 if let Some(parent) = output_path.parent() {
                     fs::create_dir_all(parent)?;
                 }
-                fs::write(output_path, rendered)?;
+                images::write_page(output_path, rendered).await?;
 
                 Ok(Some((page_id, meta)))
             }
@@ -947,7 +950,7 @@ async fn main() -> Result<()> {
     index_context.insert("pages", &posts_meta_for_index);
     index_context.insert("rootPath", ".");
     let index_html = tera.render("index.html", &index_context)?;
-    fs::write("public/index.html", index_html)?;
+    images::write_page("public/index.html", index_html).await?;
 
     // 6. 生成标签页
     println!(">>> 正在生成标签页...");
@@ -1017,7 +1020,7 @@ async fn main() -> Result<()> {
         };
 
         let html = tera.render(template_name, &context)?;
-        fs::write(filename, html)?;
+        images::write_page(filename, html).await?;
     }
 
     if let Some(view_id) = notion_view_id {
@@ -1103,5 +1106,27 @@ fn hdl_pages_load_port_diagrams_without_wave_or_pele() {
         assert!(html.contains("/assets/mermaid.js"));
         assert!(!html.contains("wavedrom.min.js"));
         assert!(!html.contains("pele.js"));
+    }
+}
+
+#[test]
+fn engineering_assets_load_only_for_matching_code() {
+    let tera = tera::Tera::new("templates/**/*.html").unwrap();
+    for (source, plot, circuit) in [
+        ("{&quot;plot&quot;: &quot;bode&quot;}", true, false),
+        ("{ circuit: 'buck' }", false, true),
+        ("{ wave: 'p...' }", false, false),
+        ("{ title: 'notes' }", false, false),
+    ] {
+        let mut ctx = tera::Context::new();
+        let content =
+            format!(r#"<pre class="Code"><code class="language-json">{source}</code></pre>"#);
+        ctx.insert("post", &serde_json::json!({ "content": content }));
+        ctx.insert("rootPath", "../..");
+        let html = tera.render("partials/mermaid.html", &ctx).unwrap();
+        assert_eq!(html.contains("plotly-basic.min.js"), plot);
+        assert_eq!(html.contains("svg.min.js"), circuit);
+        assert_eq!(html.contains("engineering.js"), plot || circuit);
+        assert!(html.matches("json5.min.js").count() <= 1);
     }
 }
