@@ -37,6 +37,14 @@ jobs:
     - name: Test circuit rendering
       run: npm test
 
+    - name: Restore and save localized Notion images
+      uses: actions/cache@v4
+      with:
+        path: target/notion-images
+        key: notion-images-v1-${{ github.run_id }}
+        restore-keys: |
+          notion-images-v1-
+
     - name: Build and Generate Site
       env:
         NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

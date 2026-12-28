@@ -64,6 +64,12 @@ GitHub Actions 生成一次站点，将 `public/` 的内容和 [Vercel 配置](d
 
 参考 [Vercel 静态站点构建配置](https://vercel.com/docs/builds/configure-a-build) 和 [Git 自动部署](https://vercel.com/docs/git)。
 
+### 6. Notion 图片本地化
+
+生成站点时，正文图片、封面和图标所用的 Notion S3 临时签名链接会替换为相对路径。图片按内容去重并写入 `public/assets/images/`。静态 PNG 仅在无损 WebP 更小时转换。外部图床和非图片附件仍使用原地址。
+
+GitHub Actions 在不同构建之间复用 `target/notion-images/`。缓存只保存文件和哈希映射，不保存签名或令牌。若下载重试后仍失败，文章构建会报错，避免发布带有失效图片的新版本。
+
 ## 文章中的图表与代码
 
 在 Notion 中选择代码块语言，生成文章后即可点击图表放大查看。
@@ -94,7 +100,7 @@ HDL 框图展示端口方向与总线范围，不进行电路综合。WaveDrom �
 
 ### 电路图与 GitHub Actions
 
-在 Notion 新建一个纯文本代码块，粘贴完整的 `circuitikz` 或 `tikzpicture` 环境。每个代码块放一张图，不需要文档头。普通数学公式继续使用 Notion 的公式块。
+在 Notion 中输入 `/code` 新建代码块。语言选 Plain Text 或 LaTeX 均可，识别依据是源码的首尾标记。不要加 `$$`。粘贴完整的 `circuitikz` 或 `tikzpicture` 环境。每个代码块放一张图，不需要文档头。普通数学公式继续使用 Notion 的公式块。
 
 ```latex
 \begin{circuitikz}

@@ -179,3 +179,43 @@ pub async fn write_page(path: impl AsRef<Path>, html: String) -> Result<()> {
     fs::write(path, out)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn signatures_and_template_escaping_do_not_change_cache_identity() {
+        let raw = "https://prod-files-secure.s3.us-west-2.amazonaws.com/site/file/photo.png?X-Amz-Signature=old&x=1";
+        let escaped = raw
+            .replace('&', "&amp;")
+            .replace('/', "&#x2F;")
+            .replace("old", "fresh");
+        let html = format!(
+            r#"<img src="{raw}"><img alt="" src="{escaped}"><meta property="og:image" content="{escaped}"><a href="{raw}">file</a>"#
+        );
+        let keys: Vec<_> = ATTR
+            .captures_iter(&html)
+            .map(|m| cache_key(&signed_image(&m[1]).unwrap()))
+            .collect();
+        assert_eq!(keys.len(), 3);
+        assert!(keys.iter().all(|k| k == &keys[0]));
+        assert_ne!(
+            cache_key(&signed_image(&raw.replace("file/", "new/")).unwrap()),
+            keys[0]
+        );
+        assert!(signed_image(&raw.replace("amazonaws.com", "amazonaws.com.example.org")).is_none());
+        assert!(signed_image("https://example.org/image.png").is_none());
+    }
+
+    #[test]
+    fn lossless_conversion_preserves_pixels_and_never_increases_size() {
+        let original = image::RgbaImage::from_pixel(128, 128, image::Rgba([25, 100, 120, 230]));
+        let mut png = Cursor::new(Vec::new());
+        original.write_to(&mut png, ImageFormat::Png).unwrap();
+        let (_, data) = prepare(png.get_ref().clone()).unwrap();
+        assert!(data.len() <= png.get_ref().len());
+        assert_eq!(image::load_from_memory(&data).unwrap().to_rgba8(), original);
+        assert!(prepare(b"<html>expired</html>".to_vec()).is_err());
+    }
+}

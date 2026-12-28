@@ -40,6 +40,6 @@ console.log('Preview:', file);
 // Articles under tag/<category>/ use relative URLs, including on GitHub Pages.
 const nested = root + '/tag/test';
 fs.mkdirSync(nested, { recursive: true });
-fs.writeFileSync(nested + '/post.html', blocks[0]);
+fs.writeFileSync(nested + '/post.html', blocks[0].replace('language-latex', 'language-plaintext'));
 renderPage(nested + '/post.html', root);
 assert.ok(fs.readFileSync(nested + '/post.html', 'utf8').includes('../../' + images[0][1]));
