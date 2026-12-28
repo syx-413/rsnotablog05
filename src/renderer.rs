@@ -515,7 +515,7 @@ impl HtmlRenderer {
 
     pub fn render_database_table(database_json: &serde_json::Value) -> String {
         let mut html = String::from(
-            "<div class=\"Table\"><table class=\"Table__Simple\" style=\"width: 100%\">",
+            "<div class=\"Table\"><table class=\"Table__Simple Table__Database\" style=\"width: 100%\">",
         );
 
         if let Some(results) = database_json.get("results").and_then(|r| r.as_array()) {
@@ -537,7 +537,7 @@ impl HtmlRenderer {
             html.push_str("<thead><tr>");
             for header in &headers {
                 html.push_str(&format!(
-                    "<th class=\"Table__Cell\" style=\"font-weight: bold;\">{}</th>",
+                    "<th class=\"Table__Cell\" scope=\"col\">{}</th>",
                     header
                 ));
             }
@@ -657,7 +657,7 @@ impl HtmlRenderer {
         }
 
         let mut html = String::from(
-            "<aside class=\"TableOfContents\"><div class=\"TableOfContents__Header\">Contents</div>",
+            "<aside class=\"TableOfContents\"><details open><summary class=\"TableOfContents__Header\">本文目录</summary>",
         );
         for entry in entries {
             html.push_str(&format!(
@@ -667,7 +667,7 @@ impl HtmlRenderer {
                 Self::escape_html(&entry.text)
             ));
         }
-        html.push_str("</aside>");
+        html.push_str("</details></aside>");
         html
     }
 

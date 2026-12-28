@@ -60,6 +60,20 @@ cargo run
 - **本地预览**：直接用浏览器打开 `rsnotablog05/public/index.html`。
 - **部署**：将 `public` 文件夹内容推送到 GitHub Pages、Vercel 或 Netlify。
 
+## 文章中的图表与代码
+
+在 Notion 中选择代码块语言，生成文章后即可点击图表放大查看。
+
+| 代码块语言 | 显示方式 |
+| --- | --- |
+| Mermaid | 使用 Pele 渲染流程图等 Mermaid 图表 |
+| JSON | 自动识别带有 `wave` 的 WaveDrom 时序图，可展开并复制源码 |
+| VHDL、Verilog、SystemVerilog | 从常见的实体或模块声明提取端口，在源码上方显示接口框图 |
+
+HDL 框图展示端口方向与总线范围，不进行电路综合。WaveDrom 支持 JSON5 写法，不执行 JavaScript 生成器。图表脚本随站点发布，部署时请保留 `public/assets/` 目录。
+
+文章图片支持点击放大、滚轮缩放、拖动和方向键切换。按 Esc 关闭预览。
+
 ## 📂 项目结构
 
 ```

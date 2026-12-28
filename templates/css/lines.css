@@ -91,8 +91,7 @@ html[data-style="lines"] {
   }
   & .Topics a[aria-current] { outline: 1px solid currentColor; outline-offset: 2px; }
   & .PostHead::after { border-color: var(--accent); }
-  & .PostHead__Cover img, & .Bookmark, & .PageRoot .Code, & .PageRoot .Callout,
-  & .PageRoot .TableOfContents {
+  & .PostHead__Cover img, & .Bookmark, & .PageRoot .Code, & .PageRoot .Callout {
     box-shadow: none !important;
     border: 1px solid var(--line) !important;
     border-radius: 0 !important;

@@ -1,0 +1,17 @@
+{% set mermaid = post.content is containing('class="language-mermaid"') %}
+{% set wave = post.content is containing('class="language-wavedrom"') or post.content is matching('class="language-(json5?|plaintext|text)">[^<]*wave(&quot;|&#39;)?[[:space:]]*:') %}
+{% if mermaid %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/pele/pele.js"></script>
+{% endif %}
+{% if wave %}
+{% for file in ["json5.min", "default", "dark", "wavedrom.min"] %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/wavedrom/{{ file }}.js"></script>
+{% endfor %}
+{% endif %}
+{% set hdl = post.content is matching('class="language-(vhdl|verilog|systemverilog)"') %}
+{% if hdl %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/hdl.js"></script>
+{% endif %}
+{% if mermaid or wave or hdl %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/mermaid.js"></script>
+{% endif %}

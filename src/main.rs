@@ -1054,3 +1054,54 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn mermaid_script_only_loads_for_diagrams() {
+    let tera = tera::Tera::new("templates/**/*.html").unwrap();
+    for language in ["rust", "mermaid"] {
+        let content =
+            format!(r#"<pre class="Code"><code class="language-{language}"></code></pre>"#);
+        let mut context = tera::Context::new();
+        context.insert("post", &serde_json::json!({ "content": content }));
+        context.insert("rootPath", "../..");
+        let html = tera.render("partials/mermaid.html", &context).unwrap();
+        assert_eq!(html.contains("/assets/mermaid.js"), language == "mermaid");
+        assert_eq!(html.contains("/assets/pele/pele.js"), language == "mermaid");
+        assert!(!html.contains("type=\"module\""));
+    }
+}
+
+#[test]
+fn wavedrom_loads_for_wavejson_but_not_ordinary_json() {
+    let tera = tera::Tera::new("templates/**/*.html").unwrap();
+    for (source, expected) in [
+        ("{ signal: [{ wave: 'p...' }] }", true),
+        ("{&quot;wave&quot; : &quot;01&quot;}", true),
+        ("{&quot;title&quot;: &quot;wave&quot;}", false),
+    ] {
+        let content =
+            format!(r#"<pre class="Code"><code class="language-json">{source}</code></pre>"#);
+        let mut context = tera::Context::new();
+        context.insert("post", &serde_json::json!({ "content": content }));
+        let html = tera.render("partials/mermaid.html", &context).unwrap();
+        assert_eq!(html.contains("/assets/wavedrom/wavedrom.min.js"), expected);
+        assert_eq!(html.contains("/assets/mermaid.js"), expected);
+        assert!(!html.contains("pele.js"));
+    }
+}
+
+#[test]
+fn hdl_pages_load_port_diagrams_without_wave_or_pele() {
+    let tera = tera::Tera::new("templates/**/*.html").unwrap();
+    for language in ["vhdl", "verilog", "systemverilog"] {
+        let content =
+            format!(r#"<pre class="Code"><code class="language-{language}"></code></pre>"#);
+        let mut context = tera::Context::new();
+        context.insert("post", &serde_json::json!({ "content": content }));
+        let html = tera.render("partials/mermaid.html", &context).unwrap();
+        assert!(html.contains("/assets/hdl.js"));
+        assert!(html.contains("/assets/mermaid.js"));
+        assert!(!html.contains("wavedrom.min.js"));
+        assert!(!html.contains("pele.js"));
+    }
+}
