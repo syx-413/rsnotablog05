@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   {% include "partials/head.html" %}
   <title>{{ post.title }}&nbsp;|&nbsp;{{ siteMeta.title }}</title>
@@ -32,6 +32,7 @@
     {% include "partials/footer.html" %}
     
     {% include "partials/mermaid.html" %}
+    <script defer src="{{ rootPath | default(value='.') }}/assets/note.js"></script>
     <script defer src="{{ rootPath | default(value='.') }}/assets/code-copy.js"></script>
     <script defer src="{{ rootPath | default(value='.') }}/assets/image-viewer.js"></script>
     <!-- Scripts for Prism.js and KaTeX -->

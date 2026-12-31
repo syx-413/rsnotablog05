@@ -1,4 +1,5 @@
 mod blocks;
+mod embeds;
 mod images;
 mod renderer;
 
@@ -670,6 +671,8 @@ async fn get_page_html(
             } else {
                 block_html_content = HtmlRenderer::render_block(block, &block_res.id);
             }
+        } else if let Block::Embed { embed } = block {
+            block_html_content = embeds::render_enriched(&embed.url).await;
         } else {
             block_html_content = HtmlRenderer::render_block(block, &block_res.id);
         }
@@ -1181,6 +1184,12 @@ async fn main() -> Result<()> {
             copy_dir_recursive(&src, &dst)?;
         }
     }
+
+    let note = processed_posts_by_id.values().find(|meta| meta.title == "Note");
+    let note_html = note
+        .map(|meta| fs::read_to_string(Path::new("public").join(&meta.url)))
+        .transpose()?;
+    embeds::write_player_config(note_html.as_deref(), note.map(|meta| meta.url.as_str()))?;
 
     println!(">>> 全部完成！请查看 public/index.html");
 

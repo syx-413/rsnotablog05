@@ -130,26 +130,10 @@ impl HtmlRenderer {
                 )
             }
             Block::Video { video } => {
-                let url = match video {
-                    File::External(ext) => ext.external.url.clone(),
-                    File::NotionHosted(int) => int.file.url.clone(),
-                    _ => video.to_string(),
-                };
-                format!(
-                    "<div class=\"Video\"><div class=\"Video__Content\"><video controls src=\"{}\"></video></div></div>",
-                    url
-                )
+                crate::embeds::render_media(video, "Video")
             }
             Block::Audio { audio } => {
-                let url = match audio {
-                    File::External(ext) => ext.external.url.clone(),
-                    File::NotionHosted(int) => int.file.url.clone(),
-                    _ => audio.to_string(),
-                };
-                format!(
-                    "<div class=\"Audio\"><audio controls src=\"{}\"></audio></div>",
-                    url
-                )
+                crate::embeds::render_media(audio, "Audio")
             }
             Block::File { file } => {
                 let url = match file {
@@ -166,22 +150,10 @@ impl HtmlRenderer {
                 )
             }
             Block::Pdf { pdf } => {
-                let url = match pdf {
-                    File::External(ext) => ext.external.url.clone(),
-                    File::NotionHosted(int) => int.file.url.clone(),
-                    _ => pdf.to_string(),
-                };
-                format!(
-                    "<div class=\"Pdf\"><embed src=\"{}\" type=\"application/pdf\" width=\"100%\" height=\"500px\" /></div>",
-                    url
-                )
+                crate::embeds::render_media(pdf, "Pdf")
             }
             Block::Embed { embed } => {
-                let url = embed.url.clone();
-                format!(
-                    "<div class=\"Embed\"><div class=\"Embed__ResponsiveContainer\"><iframe src=\"{}\" style=\"border: none;\"></iframe></div></div>",
-                    url
-                )
+                crate::embeds::render_embed(&embed.url)
             }
             Block::Bookmark { bookmark } => {
                 let url = bookmark.url.clone();
@@ -681,7 +653,7 @@ impl HtmlRenderer {
         )
     }
 
-    fn escape_html(s: &str) -> String {
+    pub(crate) fn escape_html(s: &str) -> String {
         let mut escaped = String::with_capacity(s.len());
         for c in s.chars() {
             match c {
