@@ -612,6 +612,7 @@ mod tests {
                 .await
                 .unwrap();
         let context = tera::Context::from_value(json!({
+            "comments":[], "commentPage":"note",
             "rootPath":root,"siteMeta":{"title":"413’s Website","pages":[]},
             "post":{"title":"Note","date":"2025-05-13","tags":[],"iconUrl":"🎶",
                 "description":"","cover":null,"content":content}

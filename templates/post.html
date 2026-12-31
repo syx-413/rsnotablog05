@@ -12,6 +12,7 @@
   {% if post.iconUrl %}
     <meta property="og:image" content="{{ post.iconUrl }}">
   {% endif %}
+  <link rel="stylesheet" href="{{ rootPath | default(value='.') }}/css/comments.css">
 </head>
 
 <body>
@@ -21,17 +22,8 @@
     {{ post.content | safe }}
   </main>
   {% include "partials/postNav.html" %}
-    <aside class ="utterances">
-      <script src="https://utteranc.es/client.js"
-      repo="syx-413/syx-413.github.io"
-      issue-term="pathname"
-      theme="preferred-color-scheme"
-      crossorigin="anonymous"
-      async>
-  </script>
-  </aside>
+    {% include "partials/comments.html" %}
     {% include "partials/footer.html" %}
-    
     {% include "partials/mermaid.html" %}
     <script defer src="{{ rootPath | default(value='.') }}/assets/code-copy.js"></script>
     <script defer src="{{ rootPath | default(value='.') }}/assets/image-viewer.js"></script>
@@ -42,4 +34,4 @@
     <script defer src="{{ rootPath | default(value='.') }}/assets/equations.js"></script>
   </body>
   </html>
-  
+

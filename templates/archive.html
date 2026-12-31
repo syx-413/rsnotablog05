@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  {% include "partials/head.html" %}
+  <title>文章归档 · {{ siteMeta.title }}</title>
+  <meta property="og:type" content="blog">
+  <meta property="og:title" content="文章归档 · {{ siteMeta.title }}">
+  <link rel="stylesheet" href="./css/journal.css">
+  <link rel="stylesheet" href="./css/archive.css">
+</head>
+<body>
+  {% include "partials/navbar.html" %}
+  <main class="Journal ArchivePage">
+    <header class="ArchivePage__Header">
+      <a href="./index.html"><span aria-hidden="true">←</span> 返回首页</a>
+      <h1>文章归档</h1>
+    </header>
+    {% set archiveTools = true %}
+    {% include "partials/archive.html" %}
+  </main>
+  {% include "partials/footer.html" %}
+</body>
+</html>

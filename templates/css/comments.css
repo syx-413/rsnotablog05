@@ -1,0 +1,35 @@
+.Comments {
+  width: min(820px, calc(100% - 48px));
+  margin: 64px auto 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-strong);
+  font: 14px/1.7 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.Comments [hidden] { display: none !important; }
+.Comments__Head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.Comments__Head h2 { margin: 0; color: inherit; font-size: 16px; font-weight: 600; }
+.Comments__Head > span { color: var(--text-muted); font-size: 12px; }
+.Comments article { margin-bottom: 20px; border-bottom: 1px solid var(--border-subtle); }
+.Comments time, .Comments [role=status] { color: var(--text-muted); font-size: 13px; }
+.Comments time { margin-left: 12px; }
+.Comments p { white-space: pre-wrap; margin: 6px 0 18px; }
+.Comments aside { border-left: 2px solid var(--accent); padding-left: 14px; }
+.Comments form { display: grid; gap: 12px; }
+.Comments input, .Comments textarea, .Comments button {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--surface-bg);
+  color: inherit;
+  font: inherit;
+}
+.Comments textarea { resize: vertical; }
+.Comments footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.Comments button { margin-left: auto; color: var(--accent); cursor: pointer; }
+.Comments button:hover { background: var(--surface-hover); }
+.Comments button:disabled { opacity: .6; cursor: wait; }
+.Comments :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

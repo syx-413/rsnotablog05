@@ -1,11 +1,19 @@
     <section class="Archive" aria-labelledby="archive-heading">
       <div class="Archive__Head">
-        <h2 id="archive-heading">文章索引</h2>
+        <div class="Archive__Title"><h2 id="archive-heading">文章索引</h2>{% if archiveTools %}<span class="Archive__Count" data-archive-count role="status" aria-live="polite" aria-atomic="true">{{ pages | length }} 篇</span>{% endif %}</div>
         <label hidden id="search-box">
           <svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>
-          <input id="article-search" type="search" aria-label="搜索标题或标签" placeholder="搜索标题或标签">
+          <input id="article-search" type="search" aria-label="搜索标题或标签" placeholder="搜索标题或标签" autocomplete="off">
         </label>
       </div>
+      {% if archiveTools and allTags %}
+      <div class="Archive__Topics" hidden role="group" aria-label="按主题筛选文章">
+        <button type="button" data-topic="" aria-pressed="true">全部 <span>{{ pages | length }}</span></button>
+        {% for tag in allTags %}
+        <button type="button" data-topic="{{ tag.name }}" aria-pressed="false">{{ tag.name }} <span>{{ tag.count }}</span></button>
+        {% endfor %}
+      </div>
+      {% endif %}
       {% set_global previous = "" %}
       {% for page in pages %}
         {% set day = page.date | split(pat="T") | first %}
@@ -28,23 +36,48 @@
       {% else %}
         <p>暂无文章</p>
       {% endfor %}
-      <p hidden role="status" id="no-matches">没有匹配的文章，试试其他标题或标签。</p>
+      <p hidden role="status" id="no-matches">没有匹配的文章，试试其他标题或主题。</p>
     </section>
   <script>
-    const box = document.getElementById('search-box');
-    const years = document.querySelectorAll('.Year');
-    box.hidden = !years.length;
-    box.querySelector('input').addEventListener('input', event => {
-      const query = event.target.value.trim().toLowerCase();
-      let count = 0;
-      for (const year of years) {
-        const before = count;
-        for (const entry of year.querySelectorAll('.Entry')) {
-          entry.hidden = !entry.textContent.toLowerCase().includes(query);
-          if (!entry.hidden) count++;
+    (() => {
+      const archive = document.querySelector('.Archive');
+      const box = archive.querySelector('#search-box');
+      const input = box.querySelector('input');
+      const years = [...archive.querySelectorAll('.Year')];
+      const entries = years.flatMap(year => [...year.querySelectorAll('.Entry')].map(element => ({
+        element, year,
+        titleAndTags: [element.querySelector('h4').textContent, ...[...element.querySelectorAll('.ArticleItem__Tag')].map(tag => tag.textContent)].join(' ').toLowerCase(),
+        tags: [...element.querySelectorAll('.ArticleItem__Tag')].map(tag => tag.textContent.trim())
+      })));
+      const topics = archive.querySelector('.Archive__Topics');
+      const countLabel = archive.querySelector('[data-archive-count]');
+      let topic = '';
+      box.hidden = !entries.length;
+      if (topics) topics.hidden = !entries.length;
+      function filter() {
+        const query = input.value.trim().toLowerCase();
+        const visibleYears = new Set();
+        let count = 0;
+        for (const entry of entries) {
+          entry.element.hidden = !entry.titleAndTags.includes(query) || (topic !== '' && !entry.tags.includes(topic));
+          if (!entry.element.hidden) { count++; visibleYears.add(entry.year); }
         }
-        year.hidden = before === count;
+        for (const year of years) year.hidden = !visibleYears.has(year);
+        if (countLabel) countLabel.textContent = `${count} 篇`;
+        archive.querySelector('#no-matches').hidden = count > 0 || !entries.length;
       }
-      document.getElementById('no-matches').hidden = count > 0;
-    });
+      input.addEventListener('input', filter);
+      topics?.addEventListener('click', event => {
+        const button = event.target.closest('button[data-topic]');
+        if (!button || !topics.contains(button)) return;
+        topic = button.dataset.topic;
+        topics.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        filter();
+      });
+      if (location.hash === '#article-search') input.focus({ preventScroll: true });
+      window.addEventListener('hashchange', () => {
+        if (location.hash === '#article-search') input.focus({ preventScroll: true });
+      });
+      filter();
+    })();
   </script>

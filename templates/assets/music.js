@@ -320,15 +320,31 @@
   audio.addEventListener('volumechange', () => { updateVolume(); persist(); });
   window.addEventListener('pagehide', persist);
 
+  // file: history entries cannot change paths. Keep the article in the
+  // current entry so a reload restores it without affecting other tabs.
+  const localFile = location.protocol === 'file:';
+  function sitePage(value) {
+    if (typeof value !== 'string') return null;
+    let url;
+    try { url = new URL(value); } catch (_) { return null; }
+    return url.protocol === rootURL.protocol && url.origin === rootURL.origin &&
+      url.host === rootURL.host && url.pathname.startsWith(rootURL.pathname) ? url : null;
+  }
+
   window.addEventListener('message', event => {
     if (event.source !== frame.contentWindow || (location.protocol !== 'file:' && event.origin !== location.origin)) return;
     const message = event.data;
     if (message?.type === 'music:page') {
-      let url;
-      try { url = new URL(message.url); } catch (_) { return; }
-      if (url.protocol !== rootURL.protocol || url.origin !== rootURL.origin || !url.pathname.startsWith(rootURL.pathname)) return;
+      const url = sitePage(message.url);
+      if (!url) return;
       document.title = message.title;
-      try { if (location.href !== url.href) history.replaceState({ musicShell: true }, '', url.href); } catch (_) {}
+      if (localFile) {
+        if (history.state?.musicPage !== url.href) {
+          history.replaceState({ ...history.state, musicPage: url.href }, '');
+        }
+      } else if (location.href !== url.href) {
+        history.replaceState({ musicShell: true }, '', url.href);
+      }
       if (['light', 'dark'].includes(message.theme)) window.__applyTheme?.(message.theme, false);
       if (['moss', 'lines'].includes(message.style)) document.documentElement.dataset.style = message.style;
     } else if (message?.type === 'music:track') {
@@ -340,7 +356,8 @@
   });
 
   document.documentElement.classList.add('MusicShell');
-  frame.src = location.href;
+  const restored = localFile ? sitePage(history.state?.musicPage) : null;
+  frame.src = restored?.href || location.href;
   document.body.replaceChildren(frame, dock);
   setMode(mode);
   updateVolume();

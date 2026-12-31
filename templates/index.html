@@ -5,49 +5,42 @@
   <title>{{ siteMeta.title }}</title>
   <meta property="og:type" content="blog">
   <meta property="og:title" content="{{ siteMeta.title }}">
-  <link rel="stylesheet" href="./css/journal.css">
+  <link rel="stylesheet" href="./css/home.css">
 </head>
 <body>
   {% include "partials/navbar.html" %}
-  <main class="Journal">
-    {% include "partials/mast.html" %}
-
-    {% for page in pages %}
-    {% if loop.first %}
-    <article class="Lead">
-      <div class="Lead__Text">
-        <div class="Kicker">最新发布 <time datetime="{{ page.date }}">{{ page.date | split(pat="T") | first }}</time></div>
-        <h2><a href="./{{ page.url }}">{{ page.title }}</a></h2>
-        <div class="ArticleItem__Tags">
-          {% for tag in page.tags %}
-          <a class="ArticleItem__Tag tag tag-{{ tag.color }}" href="./tag/{{ tag.slug }}.html">{{ tag.name }}</a>
-          {% endfor %}
-        </div>
-        {% if page.preview %}<p>{{ page.preview }}</p>{% endif %}
-        <a class="Lead__Link" href="./{{ page.url }}">阅读全文 <span aria-hidden="true">↗</span></a>
+  <main class="Journal Home">
+    <header class="HomeHeader">
+      <h1>{{ siteMeta.title }}</h1>
+      <p>技术与生活的随手记录。</p>
+    </header>
+    <section class="HomeRecent" aria-labelledby="recent-heading">
+      <div class="HomeRecent__Head">
+        <h2 id="recent-heading">最近更新</h2>
+        <a class="HomeRecent__All" href="./archive.html">文章索引 <span aria-hidden="true">↗</span></a>
       </div>
-      <a class="Lead__Art" href="./{{ page.url }}" aria-label="阅读{{ page.title }}">
-        {% include "partials/contours.html" %}
-        <svg viewBox="0 0 560 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <rect width="560" height="320" fill="#f1e9cc"/>
-          <circle cx="383" cy="128" r="83" fill="#cbd651"/>
-          <path d="M0 180Q100 80 245 178T560 130V320H0Z" fill="#a5b263"/>
-          <path d="M0 240Q130 270 315 202T560 225V320H0Z" fill="#394b2b"/>
-          {% for i in range(end=17) %}
-          <path transform="translate(0 {{ i * 7 }})" d="M0 212Q140 175 310 247T560 240" stroke="#eeecca" fill="none"/>
-          {% endfor %}
-        </svg>
-        {% if page.cover or siteMeta.cover %}
-        <img src="{% if page.cover %}{{ page.cover }}{% else %}{{ siteMeta.cover }}{% endif %}" alt="" onerror="this.remove()">
-        {% endif %}
-      </a>
-    </article>
-    {% endif %}
-    {% endfor %}
-
-    {% include "partials/archive.html" %}
+      {% for page in pages %}
+      <article class="HomeEntry">
+        <a href="./{{ page.url }}">
+          <time datetime="{{ page.date }}">{{ page.date | split(pat="T") | first }}</time>
+          <div class="HomeEntry__Text">
+            <div class="HomeEntry__Heading">
+              <h3>{{ page.title }}</h3>
+              {% for tag in page.tags %}<span>#{{ tag.name }}</span>{% endfor %}
+            </div>
+            {% set summary = page.preview | trim %}
+            {% if summary %}
+            <p>{{ summary }}</p>
+            {% endif %}
+          </div>
+          <span class="HomeEntry__Arrow" aria-hidden="true">↗</span>
+        </a>
+      </article>
+      {% else %}
+      <p class="HomeRecent__Empty">暂无文章</p>
+      {% endfor %}
+    </section>
   </main>
   {% include "partials/footer.html" %}
-
 </body>
 </html>

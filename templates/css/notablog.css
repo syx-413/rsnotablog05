@@ -28,8 +28,7 @@ body { /* Body */
 @media only screen and (max-width: 900px) {
   .Header,
   .PageRoot,
-  .ArticleList,
-  .utterances { /* 头部，页面根，文章列表 */
+  .ArticleList { /* 头部，页面根，文章列表 */
     max-width: 87.5%;
     padding-left: 0px;
     padding-right: 0px;

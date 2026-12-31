@@ -20,7 +20,7 @@
     - **学术**：集成 **KaTeX**，完美渲染块级和行内数学公式。
     - **代码**：集成 **Prism.js**，支持多种编程语言的高亮显示。
 - **🏷️ 标签系统**：自动提取文章标签，生成独立的标签分类页面。
-- **💬 评论系统**：内置 Utterances 评论支持。
+- **💬 评论系统**：匿名留言，访客无需注册或登录，昵称选填。
 - **📱 响应式设计**：完美适配移动端和桌面端阅读。
 
 ## 🚀 快速开始
@@ -69,6 +69,20 @@ GitHub Actions 生成一次站点，将 `public/` 的内容和 [Vercel 配置](d
 生成站点时，正文图片、封面和图标所用的 Notion S3 临时签名链接会替换为相对路径。图片按内容去重并写入 `public/assets/images/`。静态 PNG 仅在无损 WebP 更小时转换。外部图床和非图片附件仍使用原地址。
 
 GitHub Actions 在不同构建之间复用 `target/notion-images/`。缓存只保存文件和哈希映射，不保存签名或令牌。若下载重试后仍失败，文章构建会报错，避免发布带有失效图片的新版本。
+
+## 首页与文章归档
+
+首页只显示站名、简短介绍和最近三篇文章。点击“全部文章”进入 `archive.html`，可按主题筛选或搜索标题与标签；导航栏的搜索入口直接打开归档页。首页与归档均由已发布文章自动生成，支持明暗主题和线条风格。
+
+## 匿名评论
+
+文章与 Note 使用 [Cloudflare Worker](https://blog-comments.s413.date/) 和 D1。新留言直接公开，旧邮件不会自动公开。服务地址在 [评论模板](templates/partials/comments.html) 的 form action 中。
+
+在 Cloudflare 将 D1 数据库绑定为 `DB`，部署 [worker.mjs](deploy/comments/worker.mjs)。更换博客域名时同步更新 Worker 的 origins 并重新部署。首次加载文章时自动建表。使用本地 HTTP 预览请运行 `python -m http.server 8000 --directory public --bind 127.0.0.1`，直接打开 file:// 页面只能查看。
+
+删除留言时在 D1 控制台执行 `SELECT id,title,name,content FROM comments ORDER BY id DESC;`，核对后执行 `DELETE FROM comments WHERE id=123;`，将 123 替换成要删除的编号。静态收录的历史评论仍在 comments.json 管理。
+
+同一文章两次提交至少间隔 5 秒，一分钟内相同内容不能重复发布。来源检查只能限制浏览器跨站提交，不能阻止脚本灌水。访客打开页面、切回标签页或每分钟刷新一次留言列表。
 
 ## 文章中的图表与代码
 

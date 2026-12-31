@@ -1,4 +1,5 @@
 mod blocks;
+mod comments;
 mod embeds;
 mod images;
 mod renderer;
@@ -760,6 +761,7 @@ struct ArticleTree<'a> {
     http: reqwest::Client,
     client: &'a Client,
     tera: &'a tera::Tera,
+    comments: &'a [comments::Comment],
     site: &'a SiteMeta,
     root: String,
     seen: std::collections::HashSet<String>,
@@ -854,6 +856,10 @@ impl ArticleTree<'_> {
         let template_name = if is_note { "note.html" } else { "post.html" };
 
         let mut data = tera::Context::from_serialize(&context)?;
+        let page = normalize_notion_id(page_id);
+        let approved: Vec<_> = self.comments.iter().filter(|c| c.page == page).collect();
+        data.insert("commentPage", &page);
+        data.insert("comments", &approved);
         if let Some(parent) = parent {
             data.insert("parentUrl", &parent.url);
             data.insert("parentTitle", &parent.title);
@@ -898,6 +904,8 @@ async fn main() -> Result<()> {
     let notion_token = std::env::var("NOTION_TOKEN").context("未设置 NOTION_TOKEN 环境变量")?;
     let database_id = std::env::var("DATABASE_ID").context("未设置 DATABASE_ID 环境变量")?;
     let site_title = std::env::var("SITE_TITLE").unwrap_or_else(|_| "My Blog".to_string());
+    let comments: Vec<comments::Comment> = serde_json::from_str(&fs::read_to_string("comments.json")?)
+        .context("无法解析 comments.json")?;
     let site_cover_override = std::env::var("SITE_COVER").ok();
     let print_notion_views = env_truthy("PRINT_NOTION_VIEWS");
     let generate_view_directory = env_truthy("GENERATE_VIEW_DIRECTORY");
@@ -1026,6 +1034,7 @@ async fn main() -> Result<()> {
         .map(|(page_id, mut meta)| {
             let http = http.clone();
             let client = Arc::clone(&client);
+            let comments = &comments;
             let tera = Arc::clone(&tera);
             let site_meta = site_meta.clone();
 
@@ -1038,6 +1047,7 @@ async fn main() -> Result<()> {
                 let mut tree = ArticleTree {
                     http,
                     client: &client,
+                    comments,
                     tera: &tera,
                     site: &site_meta,
                     root: normalize_notion_id(&page_id),
@@ -1075,20 +1085,7 @@ async fn main() -> Result<()> {
     // 重新排序，因为并發處理會打亂順序
     posts_meta_for_index.sort_by(|a, b| b.date.cmp(&a.date));
 
-    // 5. 渲染首页
-    println!(">>> 正在生成首页...");
-    let mut index_context = tera::Context::new();
-    index_context.insert("siteMeta", &site_meta);
-    index_context.insert("pages", &posts_meta_for_index);
-    index_context.insert("rootPath", ".");
-    let index_html = tera.render("index.html", &index_context)?;
-    images::write_page("public/index.html", index_html).await?;
-
-    // 6. 生成标签页
-    println!(">>> 正在生成标签页...");
-    fs::create_dir_all("public/tag")?;
-
-    // 按标签分组文章
+    // 文章归档筛选和标签页共用已发布文章的主题统计。
     let mut tags_map: HashMap<String, Vec<PostMetadata>> = HashMap::new();
     for post in &posts_meta_for_index {
         for tag in &post.tags {
@@ -1116,6 +1113,31 @@ async fn main() -> Result<()> {
         });
     }
     all_tags.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.cmp(&b.name)));
+
+    // 5. 渲染首页
+    println!(">>> 正在生成首页...");
+    let mut index_context = tera::Context::new();
+    index_context.insert("siteMeta", &site_meta);
+    // Skip standalone links and Notion color markers in the home page excerpts.
+    for post in &mut posts_meta_for_index {
+        post.preview = post
+            .preview
+            .split_whitespace()
+            .filter(|word| !word.contains("://") && *word != "gray")
+            .collect::<Vec<_>>()
+            .join(" ");
+    }
+    index_context.insert("pages", &posts_meta_for_index);
+    index_context.insert("allTags", &all_tags);
+    index_context.insert("rootPath", ".");
+    let index_html = tera.render("index.html", &index_context)?;
+    images::write_page("public/index.html", index_html).await?;
+    let archive_html = tera.render("archive.html", &index_context)?;
+    images::write_page("public/archive.html", archive_html).await?;
+
+    // 6. 生成标签页
+    println!(">>> 正在生成标签页...");
+    fs::create_dir_all("public/tag")?;
 
     let processed_posts_by_id: HashMap<String, PostMetadata> = processed_posts
         .into_iter()
@@ -1185,7 +1207,9 @@ async fn main() -> Result<()> {
         }
     }
 
-    let note = processed_posts_by_id.values().find(|meta| meta.title == "Note");
+    let note = processed_posts_by_id
+        .values()
+        .find(|meta| meta.title == "Note");
     let note_html = note
         .map(|meta| fs::read_to_string(Path::new("public").join(&meta.url)))
         .transpose()?;

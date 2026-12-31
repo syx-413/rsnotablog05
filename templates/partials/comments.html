@@ -1,0 +1,26 @@
+<section class="Comments" aria-labelledby="comments-title">
+  <header class="Comments__Head">
+    <h2 id="comments-title">评论 · {{ comments | length }}</h2>
+    <span>匿名留言 · 无需登录</span>
+  </header>
+  {% for c in comments %}
+  <article>
+    <strong>{% if c.name %}{{ c.name }}{% else %}匿名{% endif %}</strong>
+    <time>{{ c.date }}</time>
+    <p>{{ c.content }}</p>
+    {% if c.reply %}<aside><strong>博主回复</strong><p>{{ c.reply }}</p></aside>{% endif %}
+  </article>
+  {% endfor %}
+  <form action="https://blog-comments.s413.date/" method="post">
+    <input type="hidden" name="page" value="{{ commentPage }}">
+    <input type="hidden" name="title" value="{{ post.title }}">
+    <input hidden name="_gotcha" tabindex="-1" autocomplete="off">
+    <input name="nickname" maxlength="40" aria-label="昵称（选填）" placeholder="昵称（选填）">
+    <textarea name="message" rows="4" required maxlength="2000" aria-label="留言" placeholder="留下一些想法……"></textarea>
+    <footer>
+      <span role="status">留言将直接公开，请勿填写私人信息。</span>
+      <button type="submit" disabled>发送留言</button>
+    </footer>
+  </form>
+</section>
+<script defer src="{{ rootPath | default(value='.') }}/assets/comments.js"></script>

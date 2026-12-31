@@ -142,10 +142,6 @@
       return getStoredTheme() || getSystemTheme();
     }
 
-    function getUtterancesTheme(theme) {
-      return theme === "dark" ? "github-dark" : "github-light";
-    }
-
     function syncThemeControls(theme) {
       var buttons = document.querySelectorAll("[data-theme-toggle]");
       buttons.forEach(function (button) {
@@ -159,16 +155,6 @@
       });
     }
 
-    function syncUtterances(theme) {
-      var frame = document.querySelector(".utterances-frame");
-      if (!frame || !frame.contentWindow) return;
-
-      frame.contentWindow.postMessage(
-        { type: "set-theme", theme: getUtterancesTheme(theme) },
-        "https://utteranc.es"
-      );
-    }
-
     function applyTheme(theme, shouldPersist) {
       document.documentElement.dataset.theme = theme;
       document.documentElement.style.colorScheme = theme;
@@ -180,10 +166,15 @@
 
       if (shouldPersist) {
         persistTheme(theme);
+        // A theme carried by a link must reflect the latest manual choice on reload.
+        const url = new URL(location.href);
+        if (url.searchParams.has("theme")) {
+          url.searchParams.set("theme", theme);
+          try { history.replaceState(history.state, "", url); } catch (_) {}
+        }
       }
 
       syncThemeControls(theme);
-      syncUtterances(theme);
       syncThemeLinks(theme);
       document.dispatchEvent(new CustomEvent("themechange", { detail: { theme: theme } }));
     }
@@ -214,9 +205,6 @@
 
       syncThemeControls(getResolvedTheme());
 
-      window.setTimeout(function () {
-        syncUtterances(getResolvedTheme());
-      }, 1200);
     });
 
     if (darkQuery) {
