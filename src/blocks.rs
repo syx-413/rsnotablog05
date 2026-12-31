@@ -183,6 +183,9 @@ mod tests {
             rows: Default::default(),
             visiting: Default::default(),
             tab_group: 0,
+            toc_rendered: false,
+            children: Default::default(),
+            child_links: Default::default(),
         }
     }
 
@@ -197,6 +200,51 @@ mod tests {
         assert!(html.contains("https://www.notion.so/abcd"));
         assert!(html.contains("<strong>&lt;A&amp;B&gt;</strong>"));
         assert!(!html.contains("javascript:"));
+    }
+
+    #[tokio::test]
+    async fn child_page_is_a_link_and_a_toc_boundary() {
+        let mut cache = cache();
+        let child = fixture("abc", "child_page", json!({"title":"A & B"}), true);
+        let entries = crate::collect_children("root", vec![child], &mut cache)
+            .await
+            .unwrap();
+        assert!(entries.is_empty());
+        assert!(!cache.rows.contains_key("abc"));
+        let link = crate::HtmlRenderer::child_link(
+            "../../subpages/root/abc.html",
+            &cache.children["abc"],
+            "<preview>",
+        );
+        cache.child_links.insert("abc".into(), link);
+        let (html, text) =
+            crate::get_page_html(&crate::Client::new("test"), "root", &entries, &mut cache)
+                .await
+                .unwrap();
+        assert!(html.contains("href=\"../../subpages/root/abc.html\""));
+        assert!(html.contains("A &amp; B"));
+        assert!(html.contains("&lt;preview&gt;"));
+        assert!(!html.contains("notion.so"));
+        assert!(!text.contains("preview"));
+    }
+
+    #[tokio::test]
+    async fn repeated_toc_blocks_share_one_sidebar() {
+        let mut cache = cache();
+        let blocks = ["first", "second"]
+            .map(|id| fixture(id, "table_of_contents", json!({"color":"default"}), false));
+        cache.rows.insert("page".into(), Vec::from(blocks).into());
+        let entries = [crate::TocEntry {
+            level: 1,
+            text: "时序".into(),
+            anchor_id: "heading-test".into(),
+        }];
+        let (html, _) =
+            crate::get_page_html(&crate::Client::new("test"), "page", &entries, &mut cache)
+                .await
+                .unwrap();
+        assert_eq!(html.matches("本文目录").count(), 1);
+        assert_eq!(html.matches("href=\"#heading-test\"").count(), 1);
     }
 
     #[tokio::test]

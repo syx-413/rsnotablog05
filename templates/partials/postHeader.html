@@ -1,4 +1,7 @@
 <header class="Header PostHead">
+  {% if parentUrl %}
+    <a class="ParentLink" href="{{ rootPath }}/{{ parentUrl }}">← {{ parentTitle }}</a>
+  {% endif %}
   {% if post.cover %}
   <div class="PostHead__Cover">
     <img src="{{ post.cover }}" alt="" onerror="this.parentElement.remove()">

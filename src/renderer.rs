@@ -307,13 +307,7 @@ impl HtmlRenderer {
                 row_html.push_str("</tr>");
                 row_html
             }
-            Block::ChildPage { child_page } => {
-                let id_simple = block_id.replace("-", "");
-                format!(
-                    "<a class=\"Page\" href=\"https://notion.so/{}\" target=\"_blank\"><div><div class=\"Page__Icon\">📄</div><div class=\"Page__Title\"><span class=\"SemanticString\">{}</span></div></div></a>",
-                    id_simple, child_page.title
-                )
-            }
+            Block::ChildPage { .. } => String::new(), // Resolved by ArticleTree.
             Block::ChildDatabase { child_database } => {
                 // 这里我们不再仅仅显示一个链接，而是预留一个类名，由 main.rs 完成内容填充
                 format!(
@@ -669,6 +663,22 @@ impl HtmlRenderer {
         }
         html.push_str("</details></aside>");
         html
+    }
+
+    pub fn child_link(href: &str, title: &str, preview: &str) -> String {
+        let preview = if preview.trim().is_empty() {
+            String::new()
+        } else {
+            format!(
+                r#"<span class="ChildLink__Preview">{}</span>"#,
+                Self::escape_html(preview)
+            )
+        };
+        format!(
+            r#"<a class="ChildLink" href="{}"><span aria-hidden="true">📄</span><span class="ChildLink__Title">{}</span>{preview}</a>"#,
+            Self::escape_html(href),
+            Self::escape_html(title)
+        )
     }
 
     fn escape_html(s: &str) -> String {

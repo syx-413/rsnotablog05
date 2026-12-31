@@ -284,6 +284,9 @@ struct BlockCache {
     rows: HashMap<String, Arc<Vec<BlockResponse>>>,
     visiting: std::collections::HashSet<String>,
     tab_group: usize,
+    toc_rendered: bool,
+    children: HashMap<String, String>,
+    child_links: HashMap<String, String>,
 }
 
 async fn collect_toc_entries(block_id: &str, cache: &mut BlockCache) -> Result<Vec<TocEntry>> {
@@ -304,6 +307,12 @@ async fn collect_children(
 
     for block_res in &mut results {
         match &block_res.block {
+            Block::ChildPage { child_page } => {
+                cache
+                    .children
+                    .insert(block_res.id.clone(), child_page.title.clone());
+                continue;
+            }
             Block::Heading1 { heading_1 } => entries.push(TocEntry {
                 level: 1,
                 text: heading_1.to_string(),
@@ -593,6 +602,18 @@ async fn get_page_html(
             continue;
         }
 
+        if matches!(block, Block::ChildPage { .. }) {
+            html.push_str(
+                cache
+                    .child_links
+                    .get(&block_res.id)
+                    .context("缺少子页面链接")?,
+            );
+            plain_text.push_str(&block.to_string());
+            plain_text.push(' ');
+            continue;
+        }
+
         if let Block::Tab { .. } = block {
             cache.tab_group += 1;
             let group = cache.tab_group;
@@ -611,10 +632,17 @@ async fn get_page_html(
                 }
                 let checked = if index == 0 { " checked" } else { "" };
                 html.push_str(&format!(r#"<input type="radio" name="tabs-{group}" id="tab-{group}-{index}"{checked}><label for="tab-{group}-{index}">{label}</label><div class="TabPanel">"#));
-                if !matches!(tab.block, Block::Paragraph { .. }) {
+                if matches!(tab.block, Block::ChildPage { .. }) {
+                    html.push_str(
+                        cache
+                            .child_links
+                            .get(&tab.id)
+                            .context("缺少标签内子页面链接")?,
+                    );
+                } else if !matches!(tab.block, Block::Paragraph { .. }) {
                     html.push_str(&HtmlRenderer::render_block(&tab.block, &tab.id));
                 }
-                if tab.has_children {
+                if tab.has_children && !matches!(tab.block, Block::ChildPage { .. }) {
                     let (body, text) =
                         Box::pin(get_page_html(client, &tab.id, toc_entries, cache)).await?;
                     html.push_str(&body);
@@ -630,6 +658,11 @@ async fn get_page_html(
 
         // 处理目录与 ChildDatabase 的内容渲染
         if let Block::TableOfContents { .. } = block {
+            // Nested and synced blocks share one fixed sidebar per article.
+            if cache.toc_rendered {
+                continue;
+            }
+            cache.toc_rendered = true;
             block_html_content = HtmlRenderer::render_table_of_contents(toc_entries);
         } else if let Block::ChildDatabase { .. } = block {
             if let Ok(db_json) = query_child_database_json(client, &block_res.id).await {
@@ -718,6 +751,142 @@ async fn get_page_html(
         html.push_str(&format!("</{}>\n", last));
     }
     Ok((html, plain_text))
+}
+
+struct ArticleTree<'a> {
+    http: reqwest::Client,
+    client: &'a Client,
+    tera: &'a tera::Tera,
+    site: &'a SiteMeta,
+    root: String,
+    seen: std::collections::HashSet<String>,
+}
+
+impl ArticleTree<'_> {
+    async fn render(
+        &mut self,
+        page_id: &str,
+        meta: &mut PostMetadata,
+        parent: Option<&PostMetadata>,
+    ) -> Result<()> {
+        let mut cache = BlockCache {
+            http: self.http.clone(),
+            children: Default::default(),
+            child_links: Default::default(),
+            rows: HashMap::new(),
+            visiting: Default::default(),
+            tab_group: 0,
+            toc_rendered: false,
+        };
+        let toc_entries = collect_toc_entries(page_id, &mut cache)
+            .await
+            .with_context(|| format!("读取文章失败: {} ({page_id})", meta.title))?;
+        // Render descendants first so previews also work for file:// pages.
+        for (id, title) in std::mem::take(&mut cache.children) {
+            let slug = normalize_notion_id(&id);
+            anyhow::ensure!(
+                !slug.is_empty() && slug.chars().all(|c| c.is_ascii_hexdigit()),
+                "无效子页面 ID"
+            );
+            let url = format!("subpages/{}/{slug}.html", self.root);
+            let mut child = PostMetadata {
+                title: if title.trim().is_empty() {
+                    "无标题".into()
+                } else {
+                    title
+                },
+                url,
+                tags: meta.tags.clone(),
+                date: String::new(),
+                preview: String::new(),
+                publish: true,
+                in_menu: false,
+                in_list: false,
+                icon_url: None,
+                cover: None,
+            };
+            if self.seen.insert(slug) {
+                Box::pin(self.render(&id, &mut child, Some(meta))).await?;
+            }
+            let href = format!("{}/{}", root_path_for_url(&meta.url), child.url);
+            cache.child_links.insert(
+                id,
+                HtmlRenderer::child_link(&href, &child.title, &child.preview),
+            );
+        }
+        let (mut content_html, plain_text) =
+            get_page_html(self.client, page_id, &toc_entries, &mut cache)
+                .await
+                .with_context(|| format!("渲染文章失败: {} ({page_id})", meta.title))?;
+
+        if parent.is_some() && !cache.toc_rendered {
+            content_html.insert_str(0, &HtmlRenderer::render_table_of_contents(&toc_entries));
+        }
+        let preview = if plain_text.chars().count() > 150 {
+            format!("{}...", plain_text.chars().take(150).collect::<String>())
+        } else {
+            plain_text
+        };
+        meta.preview = preview;
+
+        let post_context = PostMetadataWithContent {
+            title: meta.title.clone(),
+            content: content_html,
+            date: meta.date.clone(),
+            tags: meta.tags.clone(),
+            cover: meta.cover.clone(),
+            icon_url: meta.icon_url.clone(),
+            description: Some(meta.preview.clone()),
+        };
+
+        let context = PageContext {
+            site_meta: self.site.clone(),
+            post: post_context,
+            root_path: root_path_for_url(&meta.url),
+        };
+
+        // 根据标题或标签选择模板
+        let is_note = parent.is_none()
+            && (meta.title == "Note" || meta.tags.iter().any(|t| t.name == "Note"));
+        let template_name = if is_note { "note.html" } else { "post.html" };
+
+        let mut data = tera::Context::from_serialize(&context)?;
+        if let Some(parent) = parent {
+            data.insert("parentUrl", &parent.url);
+            data.insert("parentTitle", &parent.title);
+        }
+        if !is_note {
+            let listed = context
+                .site_meta
+                .pages
+                .iter()
+                .filter(|p| p.publish && p.in_list);
+            let mut shared_tags = meta.tags.iter().filter(|tag| {
+                listed
+                    .clone()
+                    .any(|p| p.tags.iter().any(|t| t.name == tag.name))
+            });
+            data.insert("tagLink", &shared_tags.next());
+            let related: Vec<_> = listed
+                .filter(|p| p.url != meta.url)
+                .filter(|p| {
+                    p.tags
+                        .iter()
+                        .any(|t| meta.tags.iter().any(|m| m.name == t.name))
+                })
+                .take(4)
+                .collect();
+            data.insert("related", &related);
+        }
+        let rendered = self.tera.render(template_name, &data)?;
+        let output_path = Path::new("public").join(&meta.url);
+        if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        images::write_page(output_path, rendered).await?;
+
+        Ok(())
+    }
 }
 
 #[tokio::main]
@@ -863,55 +1032,15 @@ async fn main() -> Result<()> {
                 }
 
                 println!(">>> 正在处理: {} ({})", meta.title, page_id);
-                let mut cache = BlockCache {
+                let mut tree = ArticleTree {
                     http,
-                    rows: HashMap::new(),
-                    visiting: Default::default(),
-                    tab_group: 0,
+                    client: &client,
+                    tera: &tera,
+                    site: &site_meta,
+                    root: normalize_notion_id(&page_id),
+                    seen: Default::default(),
                 };
-                let toc_entries = collect_toc_entries(&page_id, &mut cache)
-                    .await
-                    .with_context(|| format!("读取文章失败: {} ({page_id})", meta.title))?;
-                let (content_html, plain_text) =
-                    get_page_html(&client, &page_id, &toc_entries, &mut cache)
-                        .await
-                        .with_context(|| format!("渲染文章失败: {} ({page_id})", meta.title))?;
-
-                let preview = if plain_text.chars().count() > 150 {
-                    format!("{}...", plain_text.chars().take(150).collect::<String>())
-                } else {
-                    plain_text
-                };
-                meta.preview = preview;
-
-                let post_context = PostMetadataWithContent {
-                    title: meta.title.clone(),
-                    content: content_html,
-                    date: meta.date.clone(),
-                    tags: meta.tags.clone(),
-                    cover: meta.cover.clone(),
-                    icon_url: meta.icon_url.clone(),
-                    description: Some(meta.preview.clone()),
-                };
-
-                let context = PageContext {
-                    site_meta,
-                    post: post_context,
-                    root_path: root_path_for_url(&meta.url),
-                };
-
-                // 根据标题或标签选择模板
-                let is_note = meta.title == "Note" || meta.tags.iter().any(|t| t.name == "Note");
-                let template_name = if is_note { "note.html" } else { "post.html" };
-
-                let rendered =
-                    tera.render(template_name, &tera::Context::from_serialize(&context)?)?;
-                let output_path = Path::new("public").join(&meta.url);
-                if let Some(parent) = output_path.parent() {
-                    fs::create_dir_all(parent)?;
-                }
-                images::write_page(output_path, rendered).await?;
-
+                tree.render(&page_id, &mut meta, None).await?;
                 Ok(Some((page_id, meta)))
             }
         })
@@ -1129,4 +1258,29 @@ fn engineering_assets_load_only_for_matching_code() {
         assert_eq!(html.contains("engineering.js"), plot || circuit);
         assert!(html.matches("json5.min.js").count() <= 1);
     }
+}
+
+#[test]
+fn post_navigation_handles_single_and_related_posts() {
+    let tera = tera::Tera::new("templates/**/*.html").unwrap();
+    let mut data = tera::Context::new();
+    data.insert("rootPath", "../..");
+    data.insert(
+        "tagLink",
+        &serde_json::json!({"name":"C2000","slug":"c2000"}),
+    );
+    data.insert("related", &serde_json::json!([]));
+    let html = tera.render("partials/postNav.html", &data).unwrap();
+    assert!(html.contains("/tag/c2000.html"));
+    assert!(html.contains("data-edge=\"top\""));
+    assert!(html.contains("data-edge=\"bottom\""));
+    assert!(!html.contains("同标签文章"));
+
+    data.insert(
+        "related",
+        &serde_json::json!([{"title":"PWM","url":"pwm.html"}]),
+    );
+    let html = tera.render("partials/postNav.html", &data).unwrap();
+    assert!(html.contains("同标签文章"));
+    assert!(html.contains("/pwm.html\">PWM</a>"));
 }
