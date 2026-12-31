@@ -816,7 +816,7 @@ html[data-theme="dark"] .Navbar__Sun { display: block; }
 }
 
 .Bookmark__Link {
-  font-size: 0.78rem;
+  font-size: 10pt;
   color: inherit;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1797,4 +1797,38 @@ html[data-theme="dark"] .Circuit img,
 .ChildLink:focus-visible .ChildLink__Preview { display: block; }
 @media (hover: hover) {
   .ChildLink:hover .ChildLink__Preview { display: block; }
+}
+
+/* Keep simple Notion tables compact without affecting database tables. */
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) {
+  font-size: 10pt;
+  line-height: 1.45;
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) > :is(thead, tbody) > tr > :is(th, td) {
+  padding: 3px 5px;
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) > :is(thead, tbody) > tr > :is(th, td) {
+  border: 1px solid color-mix(in srgb, var(--text-muted) 28%, transparent);
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) > :is(thead, tbody) > tr:first-child > :is(th, td) {
+  border-top-color: color-mix(in srgb, var(--text-muted) 38%, transparent);
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) {
+  table-layout: auto;
+  width: max-content !important;
+  min-width: 100%;
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) > :is(thead, tbody) > tr > :is(th, td) {
+  overflow: visible;
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) {
+  width: 100% !important;
+  min-width: 0;
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) > :is(thead, tbody) > tr > :is(th, td) {
+  overflow-wrap: anywhere;
+}
+.PageRoot .Table > table.Table__Simple:not(.Table__Database) > :is(thead, tbody) > tr > :first-child {
+  width: 14%;
+  min-width: 7rem;
 }
