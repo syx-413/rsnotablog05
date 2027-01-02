@@ -282,6 +282,7 @@ fn normalize_notion_id(id: &str) -> String {
 }
 
 struct BlockCache {
+    renderer: HtmlRenderer,
     http: reqwest::Client,
     rows: HashMap<String, Arc<Vec<BlockResponse>>>,
     visiting: std::collections::HashSet<String>,
@@ -627,7 +628,7 @@ async fn get_page_html(
                     if let Some(icon) = &paragraph.icon {
                         label.push_str(&HtmlRenderer::render_emoji_and_icon(icon));
                     }
-                    label.push_str(&HtmlRenderer::render_rich_text(&paragraph.rich_text));
+                    label.push_str(&cache.renderer.render_rich_text(&paragraph.rich_text));
                 }
                 if label.trim().is_empty() {
                     label = format!("选项 {}", index + 1);
@@ -642,7 +643,7 @@ async fn get_page_html(
                             .context("缺少标签内子页面链接")?,
                     );
                 } else if !matches!(tab.block, Block::Paragraph { .. }) {
-                    html.push_str(&HtmlRenderer::render_block(&tab.block, &tab.id));
+                    html.push_str(&cache.renderer.render_block(&tab.block, &tab.id));
                 }
                 if tab.has_children && !matches!(tab.block, Block::ChildPage { .. }) {
                     let (body, text) =
@@ -670,12 +671,12 @@ async fn get_page_html(
             if let Ok(db_json) = query_child_database_json(client, &block_res.id).await {
                 block_html_content = HtmlRenderer::render_database_table(&db_json);
             } else {
-                block_html_content = HtmlRenderer::render_block(block, &block_res.id);
+                block_html_content = cache.renderer.render_block(block, &block_res.id);
             }
         } else if let Block::Embed { embed } = block {
             block_html_content = embeds::render_enriched(&embed.url).await;
         } else {
-            block_html_content = HtmlRenderer::render_block(block, &block_res.id);
+            block_html_content = cache.renderer.render_block(block, &block_res.id);
         }
 
         // 处理容器类 Block (Toggle, ColumnList, Column, Table, SyncedBlock)
@@ -775,6 +776,7 @@ impl ArticleTree<'_> {
         parent: Option<&PostMetadata>,
     ) -> Result<()> {
         let mut cache = BlockCache {
+            renderer: Default::default(),
             http: self.http.clone(),
             children: Default::default(),
             child_links: Default::default(),
@@ -814,6 +816,10 @@ impl ArticleTree<'_> {
                 Box::pin(self.render(&id, &mut child, Some(meta))).await?;
             }
             let href = format!("{}/{}", root_path_for_url(&meta.url), child.url);
+            cache
+                .renderer
+                .page_links
+                .insert(normalize_notion_id(&id), href.clone());
             cache.child_links.insert(
                 id,
                 HtmlRenderer::child_link(&href, &child.title, &child.preview),
@@ -904,8 +910,9 @@ async fn main() -> Result<()> {
     let notion_token = std::env::var("NOTION_TOKEN").context("未设置 NOTION_TOKEN 环境变量")?;
     let database_id = std::env::var("DATABASE_ID").context("未设置 DATABASE_ID 环境变量")?;
     let site_title = std::env::var("SITE_TITLE").unwrap_or_else(|_| "My Blog".to_string());
-    let comments: Vec<comments::Comment> = serde_json::from_str(&fs::read_to_string("comments.json")?)
-        .context("无法解析 comments.json")?;
+    let comments: Vec<comments::Comment> =
+        serde_json::from_str(&fs::read_to_string("comments.json")?)
+            .context("无法解析 comments.json")?;
     let site_cover_override = std::env::var("SITE_COVER").ok();
     let print_notion_views = env_truthy("PRINT_NOTION_VIEWS");
     let generate_view_directory = env_truthy("GENERATE_VIEW_DIRECTORY");

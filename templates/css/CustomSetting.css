@@ -1373,6 +1373,17 @@ html[data-theme="dark"] .Header__Cover > img {
   }
 }
 
+a.RichLink {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+a.RichLink:is(:hover, :focus-visible) {
+  text-decoration-thickness: 2px;
+}
+
 .Mention {
   color: var(--text-color);
   background: var(--surface-elevated);

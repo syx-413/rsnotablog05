@@ -179,6 +179,7 @@ mod tests {
 
     fn cache() -> crate::BlockCache {
         crate::BlockCache {
+            renderer: Default::default(),
             http: reqwest::Client::new(),
             rows: Default::default(),
             visiting: Default::default(),
@@ -190,13 +191,64 @@ mod tests {
     }
 
     #[test]
+    fn table_links_resolve_to_local_children_and_keep_adjacent_text() {
+        let id = "449d01f06c398157be16e8b25af942e0";
+        let mut renderer = crate::HtmlRenderer::default();
+        renderer
+            .page_links
+            .insert(id.into(), "../../subpages/root/child.html".into());
+        for url in [
+            format!("https://app.notion.com/p/{id}?pvs=204"),
+            format!("https://www.notion.so/Topic-{id}"),
+            "/449d01f0-6c39-8157-be16-e8b25af942e0".into(),
+        ] {
+            let row = fixture(
+                "row",
+                "table_row",
+                json!({"cells":[[
+                    {"type":"text","text":{"content":"A & B","link":{"url":url}},
+                     "plain_text":"A & B","href":null,
+                     "annotations":{"bold":true,"italic":false,"strikethrough":false,
+                        "underline":false,"code":false,"color":"default"}},
+                    notionrs_types::prelude::RichText::from("，再读 10–12 节")
+                ]]}),
+                false,
+            );
+            let html = renderer.render_block(&row.block, "row");
+            assert!(html.contains(r#"<a class="RichLink" href="../../subpages/root/child.html"><strong>A &amp; B</strong></a>，再读 10–12 节</td>"#), "{html}");
+        }
+    }
+
+    #[test]
+    fn rich_text_preserves_external_href_and_rejects_unsafe_schemes() {
+        use notionrs_types::prelude::RichText;
+        let mut link = RichText::from("资料");
+        if let RichText::Text { href, .. } = &mut link {
+            *href = Some("https://example.org/?a=1&b=2".into());
+        }
+        let renderer = crate::HtmlRenderer::default();
+        let html = renderer.render_rich_text(&[link]);
+        assert!(html.contains(r#"href="https://example.org/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">资料</a>"#));
+        for url in [
+            "javascript:alert(1)",
+            "data:text/html,unsafe",
+            "//example.org",
+        ] {
+            assert_eq!(
+                renderer.render_rich_text(&[RichText::from("<x>").href(url)]),
+                "&lt;x&gt;"
+            );
+        }
+    }
+
+    #[test]
     fn mention_escapes_labels_and_rejects_script_links() {
         let item = serde_json::from_value(json!({
             "type":"mention", "mention":{"type":"page","page":{"id":"ab-cd"}},
             "annotations":{"bold":true,"italic":false,"underline":false,"strikethrough":false,"code":false,"color":"default"},
             "plain_text":"<A&B>", "href":"javascript:alert(1)"
         })).unwrap();
-        let html = crate::HtmlRenderer::render_rich_text(&[item]);
+        let html = crate::HtmlRenderer::default().render_rich_text(&[item]);
         assert!(html.contains("https://www.notion.so/abcd"));
         assert!(html.contains("<strong>&lt;A&amp;B&gt;</strong>"));
         assert!(!html.contains("javascript:"));

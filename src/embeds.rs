@@ -226,7 +226,7 @@ pub fn render_media(file: &File, kind: &str) -> String {
         ),
         _ => return render_embed(""),
     };
-    let note = Html::render_rich_text(rich_text);
+    let note = Html::default().render_rich_text(rich_text);
     let Some(url) = web_url(raw) else {
         return render_embed("");
     };
@@ -598,6 +598,7 @@ mod tests {
             blocks.push(block("siren", "embed", json!({"url":SIREN})));
         }
         let mut cache = crate::BlockCache {
+            renderer: Default::default(),
             http: Client::new(),
             rows: Default::default(),
             visiting: Default::default(),
@@ -639,7 +640,11 @@ mod tests {
         let block = Block::Embed {
             embed: TRACKS[0].into(),
         };
-        assert!(Html::render_block(&block, "one").contains("Embed--Compact"));
+        assert!(
+            Html::default()
+                .render_block(&block, "one")
+                .contains("Embed--Compact")
+        );
     }
 
     // An opt-in preview uses the same renderer and official metadata as a site build.

@@ -1,6 +1,9 @@
 use notionrs_types::prelude::*;
 
-pub struct HtmlRenderer;
+#[derive(Default)]
+pub struct HtmlRenderer {
+    pub page_links: std::collections::HashMap<String, String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct TocEntry {
@@ -10,10 +13,10 @@ pub struct TocEntry {
 }
 
 impl HtmlRenderer {
-    pub fn render_block(block: &Block, block_id: &str) -> String {
+    pub fn render_block(&self, block: &Block, block_id: &str) -> String {
         match block {
             Block::Paragraph { paragraph } => {
-                let text = Self::render_rich_text(&paragraph.rich_text);
+                let text = self.render_rich_text(&paragraph.rich_text);
                 let color_part = Self::get_color_part(&paragraph.color);
                 let color_class = if color_part.is_empty() {
                     String::new()
@@ -31,27 +34,27 @@ impl HtmlRenderer {
                 }
             }
             Block::Heading1 { heading_1 } => {
-                let text = Self::render_rich_text(&heading_1.rich_text);
+                let text = self.render_rich_text(&heading_1.rich_text);
                 let color_part = Self::get_color_part(&heading_1.color);
                 Self::render_heading(1, &text, &color_part, block_id)
             }
             Block::Heading2 { heading_2 } => {
-                let text = Self::render_rich_text(&heading_2.rich_text);
+                let text = self.render_rich_text(&heading_2.rich_text);
                 let color_part = Self::get_color_part(&heading_2.color);
                 Self::render_heading(2, &text, &color_part, block_id)
             }
             Block::Heading3 { heading_3 } => {
-                let text = Self::render_rich_text(&heading_3.rich_text);
+                let text = self.render_rich_text(&heading_3.rich_text);
                 let color_part = Self::get_color_part(&heading_3.color);
                 Self::render_heading(3, &text, &color_part, block_id)
             }
             Block::Heading4 { heading_4 } => {
-                let text = Self::render_rich_text(&heading_4.rich_text);
+                let text = self.render_rich_text(&heading_4.rich_text);
                 let color_part = Self::get_color_part(&heading_4.color);
                 Self::render_heading(4, &text, &color_part, block_id)
             }
             Block::BulletedListItem { bulleted_list_item } => {
-                let text = Self::render_rich_text(&bulleted_list_item.rich_text);
+                let text = self.render_rich_text(&bulleted_list_item.rich_text);
                 let color_part = Self::get_color_part(&bulleted_list_item.color);
                 let color_class = if color_part.is_empty() {
                     String::new()
@@ -61,7 +64,7 @@ impl HtmlRenderer {
                 format!("<li class=\"BulletedList {}\">{}</li>", color_class, text)
             }
             Block::NumberedListItem { numbered_list_item } => {
-                let text = Self::render_rich_text(&numbered_list_item.rich_text);
+                let text = self.render_rich_text(&numbered_list_item.rich_text);
                 let color_part = Self::get_color_part(&numbered_list_item.color);
                 let color_class = if color_part.is_empty() {
                     String::new()
@@ -72,14 +75,14 @@ impl HtmlRenderer {
             }
             Block::Code { code } => {
                 let language = format!("{:?}", code.language).to_lowercase();
-                let text = Self::render_rich_text(&code.rich_text);
+                let text = self.render_rich_text(&code.rich_text);
                 format!(
                     "<pre class=\"Code\"><code class=\"language-{}\">{}</code></pre>",
                     language, text
                 )
             }
             Block::Quote { quote } => {
-                let text = Self::render_rich_text(&quote.rich_text);
+                let text = self.render_rich_text(&quote.rich_text);
                 let color_part = Self::get_color_part(&quote.color);
                 let color_class = if color_part.is_empty() {
                     String::new()
@@ -92,7 +95,7 @@ impl HtmlRenderer {
                 )
             }
             Block::Callout { callout } => {
-                let text = Self::render_rich_text(&callout.rich_text);
+                let text = self.render_rich_text(&callout.rich_text);
                 let emoji = match &callout.icon {
                     Some(icon) => icon.to_string(),
                     None => "💡".to_string(),
@@ -115,7 +118,7 @@ impl HtmlRenderer {
                     _ => (String::new(), None),
                 };
                 let caption_vec = caption.unwrap_or_default();
-                let caption_str = Self::render_rich_text(&caption_vec);
+                let caption_str = self.render_rich_text(&caption_vec);
                 let caption_html = if caption_str.is_empty() {
                     String::new()
                 } else {
@@ -125,16 +128,12 @@ impl HtmlRenderer {
                 format!(
                     "<div class=\"Image Image--Normal\"><figure><img src=\"{}\" alt=\"{}\" loading=\"lazy\" />{}</figure></div>",
                     url,
-                    caption_str.replace("\"", "&quot;"),
+                    Self::plain_caption(&caption_vec),
                     caption_html
                 )
             }
-            Block::Video { video } => {
-                crate::embeds::render_media(video, "Video")
-            }
-            Block::Audio { audio } => {
-                crate::embeds::render_media(audio, "Audio")
-            }
+            Block::Video { video } => crate::embeds::render_media(video, "Video"),
+            Block::Audio { audio } => crate::embeds::render_media(audio, "Audio"),
             Block::File { file } => {
                 let url = match file {
                     File::External(ext) => ext.external.url.clone(),
@@ -149,15 +148,12 @@ impl HtmlRenderer {
                     url, name
                 )
             }
-            Block::Pdf { pdf } => {
-                crate::embeds::render_media(pdf, "Pdf")
-            }
-            Block::Embed { embed } => {
-                crate::embeds::render_embed(&embed.url)
-            }
+            Block::Pdf { pdf } => crate::embeds::render_media(pdf, "Pdf"),
+            Block::Embed { embed } => crate::embeds::render_embed(&embed.url),
             Block::Bookmark { bookmark } => {
                 let url = bookmark.url.clone();
-                let caption = Self::render_rich_text(&bookmark.caption);
+                // The whole bookmark is already an anchor.
+                let caption = Self::plain_caption(&bookmark.caption);
 
                 // 支持 "标题 | 描述 | 缩略图URL" 的格式
                 let (mut title, desc, thumb_url) = {
@@ -231,14 +227,14 @@ impl HtmlRenderer {
                 )
             }
             Block::Toggle { toggle } => {
-                let text = Self::render_rich_text(&toggle.rich_text);
+                let text = self.render_rich_text(&toggle.rich_text);
                 format!(
                     "<details class=\"Toggle\"><summary class=\"Toggle__Summary\">{}</summary>",
                     text
                 )
             }
             Block::ToDo { to_do } => {
-                let text = Self::render_rich_text(&to_do.rich_text);
+                let text = self.render_rich_text(&to_do.rich_text);
                 let checked = if to_do.checked { "checked" } else { "" };
                 let checked_class = if to_do.checked { "todo-checked" } else { "" };
                 format!(
@@ -273,7 +269,7 @@ impl HtmlRenderer {
                 let mut row_html = String::from("<tr>");
                 for cell_rich_text in &table_row.cells {
                     row_html.push_str("<td class=\"Table__Cell\">");
-                    row_html.push_str(&Self::render_rich_text(cell_rich_text));
+                    row_html.push_str(&self.render_rich_text(cell_rich_text));
                     row_html.push_str("</td>");
                 }
                 row_html.push_str("</tr>");
@@ -330,12 +326,53 @@ impl HtmlRenderer {
         }
     }
 
-    pub fn render_rich_text(rich_texts: &[RichText]) -> String {
+    fn plain_caption(items: &[RichText]) -> String {
+        Self::escape_html(&items.iter().map(ToString::to_string).collect::<String>())
+    }
+
+    fn link_target(&self, raw: &str) -> Option<String> {
+        let raw = raw.trim();
+        if raw.starts_with('#') {
+            return Some(raw.to_owned());
+        }
+        // Notion also returns page links as /<page-id> in rich text.
+        let url = if raw.starts_with('/') && !raw.starts_with("//") {
+            reqwest::Url::parse(&format!("https://www.notion.so{raw}")).ok()?
+        } else {
+            reqwest::Url::parse(raw).ok()?
+        };
+        match url.scheme() {
+            "mailto" | "tel" => return Some(url.into()),
+            "http" | "https" if url.host_str().is_some() => {}
+            _ => return None,
+        }
+        if matches!(
+            url.host_str(),
+            Some("notion.so" | "www.notion.so" | "app.notion.com" | "www.notion.com")
+        ) {
+            let segment = url.path().trim_end_matches('/').rsplit('/').next()?;
+            let id = crate::normalize_notion_id(segment);
+            // A shared URL may prefix its compact ID with a page title.
+            let id = id.get(id.len().saturating_sub(32)..)?;
+            if let Some(local) = self.page_links.get(id) {
+                return Some(match url.fragment() {
+                    Some(block) => format!("{local}#{}", Self::heading_anchor_id(block)),
+                    None => local.clone(),
+                });
+            }
+        }
+        Some(url.into())
+    }
+
+    pub fn render_rich_text(&self, rich_texts: &[RichText]) -> String {
         let mut html = String::new();
         for rt in rich_texts {
             match rt {
                 RichText::Text {
-                    text, annotations, ..
+                    text,
+                    annotations,
+                    href,
+                    ..
                 } => {
                     let mut content = Self::escape_html(&text.content);
 
@@ -362,6 +399,24 @@ impl HtmlRenderer {
                         content = format!("<span class=\"{}\">{}</span>", color_class, content);
                     }
 
+                    if let Some(url) = text
+                        .link
+                        .as_ref()
+                        .map(|link| link.url.as_str())
+                        .or(href.as_deref())
+                        .and_then(|raw| self.link_target(raw))
+                    {
+                        // External articles may disallow loading in the music player's iframe.
+                        let target = if url.starts_with("https://") || url.starts_with("http://") {
+                            r#" target="_blank" rel="noopener noreferrer""#
+                        } else {
+                            ""
+                        };
+                        content = format!(
+                            r#"<a class="RichLink" href="{}"{target}>{content}</a>"#,
+                            Self::escape_html(&url)
+                        );
+                    }
                     html.push_str(&content);
                 }
                 RichText::Equation { equation, .. } => {
@@ -389,16 +444,18 @@ impl HtmlRenderer {
                         label = format!("<em>{label}</em>");
                     }
                     let target = href
-                        .as_ref()
-                        .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
-                        .cloned()
+                        .as_deref()
+                        .and_then(|url| self.link_target(url))
                         .or_else(|| {
                             let id = match mention {
                                 Mention::Page { page } => &page.id,
                                 Mention::Database { database } => &database.id,
                                 _ => return None,
                             };
-                            Some(format!("https://www.notion.so/{}", id.replace('-', "")))
+                            self.link_target(&format!(
+                                "https://www.notion.so/{}",
+                                id.replace('-', "")
+                            ))
                         });
                     if let Some(url) = target {
                         html.push_str(&format!(
