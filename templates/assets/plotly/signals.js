@@ -126,7 +126,7 @@ function plotSignals(host, spec) {
     const color = key => css.getPropertyValue(key).trim();
     const gridcolor = document.documentElement.dataset.theme === 'dark' ? 'rgba(180,197,220,.22)' : 'rgba(80,92,110,.18)';
     for (const key of ['xaxis','yaxis','yaxis2']) {
-      if (layout[key]) Object.assign(layout[key], {gridcolor, zerolinecolor:color('--text-faint')});
+      if (layout[key]) layout[key] = {...layout[key], gridcolor, zerolinecolor:color('--text-faint')};
     }
     const palette = [color('--accent'), '#de8345','#229c97','#a679d2','#d8587b'];
     layout.font = {color:color('--text-strong'), family:'system-ui, sans-serif'};
@@ -135,7 +135,7 @@ function plotSignals(host, spec) {
       {responsive:true, displaylogo:false, modeBarButtonsToRemove:['lasso2d','select2d']});
   }
   const ready = theme();
-  new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-style']});
+  watchDiagramTheme(host, theme);
   new ResizeObserver(()=>{ if (plot.clientWidth) Plotly.Plots.resize(plot).catch(()=>{}); }).observe(host);
   return ready;
 }

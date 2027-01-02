@@ -225,7 +225,6 @@
   if (!window.WaveDrom || !window.JSON5) return;
 
   // WaveDrom 3.11.1 and JSON5 2.2.3. Never evaluate code from a post.
-  const waves = [];
   function draw({ source, image, index }) {
     const output = document.createElement('div');
     output.id = 'wave-output-' + index;
@@ -263,12 +262,9 @@
       summary.textContent = '时序图源码';
       pre.before(diagramButton(image), details);
       details.append(summary, pre);
-      waves.push(entry);
+      watchDiagramTheme(image, () => draw(entry), false);
     } catch (error) {
       if (code.classList.contains('language-wavedrom')) console.warn('WaveDrom', error);
     }
   });
-
-  if (waves.length) new MutationObserver(() => waves.forEach(draw))
-    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 })();

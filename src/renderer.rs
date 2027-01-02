@@ -2,7 +2,8 @@ use notionrs_types::prelude::*;
 
 #[derive(Default)]
 pub struct HtmlRenderer {
-    pub page_links: std::collections::HashMap<String, String>,
+    pub page_links: std::sync::Arc<std::collections::HashMap<String, String>>,
+    pub root_path: String,
 }
 
 #[derive(Debug, Clone)]
@@ -132,8 +133,8 @@ impl HtmlRenderer {
                     caption_html
                 )
             }
-            Block::Video { video } => crate::embeds::render_media(video, "Video"),
-            Block::Audio { audio } => crate::embeds::render_media(audio, "Audio"),
+            Block::Video { video } => crate::embeds::render_media(self, video, "Video"),
+            Block::Audio { audio } => crate::embeds::render_media(self, audio, "Audio"),
             Block::File { file } => {
                 let url = match file {
                     File::External(ext) => ext.external.url.clone(),
@@ -148,10 +149,13 @@ impl HtmlRenderer {
                     url, name
                 )
             }
-            Block::Pdf { pdf } => crate::embeds::render_media(pdf, "Pdf"),
+            Block::Pdf { pdf } => crate::embeds::render_media(self, pdf, "Pdf"),
             Block::Embed { embed } => crate::embeds::render_embed(&embed.url),
             Block::Bookmark { bookmark } => {
                 let url = bookmark.url.clone();
+                let Some(href) = self.link_target(&url) else {
+                    return Self::plain_caption(&bookmark.caption);
+                };
                 // The whole bookmark is already an anchor.
                 let caption = Self::plain_caption(&bookmark.caption);
 
@@ -210,7 +214,7 @@ impl HtmlRenderer {
                 let icon_url = format!("https://www.google.com/s2/favicons?domain={}&sz=64", host);
 
                 format!(
-                    "<div class=\"Bookmark\"><a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">
+                    "<div class=\"Bookmark\"><a href=\"{}\"{}>
                         <div class=\"Bookmark__Content\">
                             <div class=\"Bookmark__Info\">
                                 <div class=\"Bookmark__Title\">{}</div>
@@ -223,7 +227,14 @@ impl HtmlRenderer {
                             {}
                         </div>
                     </a></div>",
-                    url, title, desc_html, icon_url, host, host_label, thumb_html
+                    Self::escape_html(&href),
+                    Self::external_target(&href),
+                    title,
+                    desc_html,
+                    icon_url,
+                    Self::escape_html(host),
+                    host_label,
+                    thumb_html
                 )
             }
             Block::Toggle { toggle } => {
@@ -286,30 +297,16 @@ impl HtmlRenderer {
             Block::TableOfContents { .. } => "<div class=\"TableOfContents\"></div>".to_string(),
             Block::Breadcrumb { .. } => "<div class=\"Breadcrumb\"></div>".to_string(),
             Block::LinkPreview { link_preview } => {
-                let url = link_preview.url.clone();
+                let Some(url) = self.link_target(&link_preview.url) else {
+                    return String::new();
+                };
                 format!(
-                    "<div class=\"LinkPreview\"><a href=\"{}\" target=\"_blank\">{}</a></div>",
-                    url, url
+                    r#"<div class="LinkPreview"><a href="{}"{}>{}</a></div>"#,
+                    Self::escape_html(&url),
+                    Self::external_target(&url),
+                    Self::escape_html(&link_preview.url)
                 )
             }
-            /*
-            Block::LinkToPage { link_to_page } => {
-                let link_id = match &link_to_page.type_ {
-                    LinkToPageType::PageId(id) => id.clone(),
-                    LinkToPageType::DatabaseId(id) => id.clone(),
-                    _ => String::new(),
-                };
-                if link_id.is_empty() {
-                    String::new()
-                } else {
-                     let id_simple = link_id.replace("-", "");
-                     format!(
-                        "<a class=\"Page\" href=\"https://notion.so/{}\" target=\"_blank\"><div><div class=\"Page__Icon\">↗️</div><div class=\"Page__Title\"><span class=\"SemanticString\">Link to Page</span></div></div></a>",
-                        id_simple
-                    )
-                }
-            }
-            */
             Block::SyncedBlock { .. } => {
                 // SyncedBlock is a container, its content will be rendered by the recursion in main.rs if handled there.
                 // Here we just render a wrapper or nothing.
@@ -330,9 +327,21 @@ impl HtmlRenderer {
         Self::escape_html(&items.iter().map(ToString::to_string).collect::<String>())
     }
 
+    // External articles may disallow loading in the music player's iframe.
+    fn external_target(url: &str) -> &'static str {
+        if url.starts_with("https://") || url.starts_with("http://") {
+            r#" target="_blank" rel="noopener noreferrer""#
+        } else {
+            ""
+        }
+    }
+
     fn link_target(&self, raw: &str) -> Option<String> {
         let raw = raw.trim();
-        if raw.starts_with('#') {
+        if let Some(hash) = raw.strip_prefix('#') {
+            if let Some(path) = self.page_links.get(&crate::normalize_notion_id(hash)) {
+                return Some(format!("{}/{path}", self.root_path));
+            }
             return Some(raw.to_owned());
         }
         // Notion also returns page links as /<page-id> in rich text.
@@ -346,19 +355,30 @@ impl HtmlRenderer {
             "http" | "https" if url.host_str().is_some() => {}
             _ => return None,
         }
+        let host = url.host_str()?;
         if matches!(
-            url.host_str(),
-            Some("notion.so" | "www.notion.so" | "app.notion.com" | "www.notion.com")
-        ) {
+            host,
+            "notion.so" | "www.notion.so" | "app.notion.com" | "www.notion.com"
+        ) || host.ends_with(".notion.site")
+        {
             let segment = url.path().trim_end_matches('/').rsplit('/').next()?;
             let id = crate::normalize_notion_id(segment);
             // A shared URL may prefix its compact ID with a page title.
             let id = id.get(id.len().saturating_sub(32)..)?;
             if let Some(local) = self.page_links.get(id) {
-                return Some(match url.fragment() {
-                    Some(block) => format!("{local}#{}", Self::heading_anchor_id(block)),
-                    None => local.clone(),
-                });
+                let mut path = local.as_str();
+                if let Some(fragment) = url.fragment().filter(|s| !s.is_empty()) {
+                    let block = crate::normalize_notion_id(fragment);
+                    if let Some(anchor) = self.page_links.get(&block)
+                        && anchor.split('#').next() == Some(local)
+                    {
+                        path = anchor;
+                    } else {
+                        // Preserve Notion links to unsupported or unavailable blocks.
+                        return Some(url.into());
+                    }
+                }
+                return Some(format!("{}/{path}", self.root_path));
             }
         }
         Some(url.into())
@@ -406,12 +426,7 @@ impl HtmlRenderer {
                         .or(href.as_deref())
                         .and_then(|raw| self.link_target(raw))
                     {
-                        // External articles may disallow loading in the music player's iframe.
-                        let target = if url.starts_with("https://") || url.starts_with("http://") {
-                            r#" target="_blank" rel="noopener noreferrer""#
-                        } else {
-                            ""
-                        };
+                        let target = Self::external_target(&url);
                         content = format!(
                             r#"<a class="RichLink" href="{}"{target}>{content}</a>"#,
                             Self::escape_html(&url)
@@ -459,8 +474,9 @@ impl HtmlRenderer {
                         });
                     if let Some(url) = target {
                         html.push_str(&format!(
-                            r#"<a class="Mention" href="{}">{label}</a>"#,
-                            Self::escape_html(&url)
+                            r#"<a class="Mention" href="{}"{}>{label}</a>"#,
+                            Self::escape_html(&url),
+                            Self::external_target(&url)
                         ));
                     } else {
                         html.push_str(&format!(r#"<span class="Mention">{label}</span>"#));

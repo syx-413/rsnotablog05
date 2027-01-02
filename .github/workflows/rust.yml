@@ -45,14 +45,37 @@ jobs:
         restore-keys: |
           notion-images-v1-
 
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: scripts/requirements-assets.txt
+
+    - name: Install font and image tools
+      run: python -m pip install -r scripts/requirements-assets.txt
+
+    - uses: actions/cache@v4
+      with:
+        path: target/asset-cache
+        key: previews-${{ hashFiles('scripts/optimize-assets.py', 'scripts/requirements-assets.txt') }}-${{ github.run_id }}
+        restore-keys: |
+          previews-${{ hashFiles('scripts/optimize-assets.py', 'scripts/requirements-assets.txt') }}-
+
+    - name: Test site generator
+      run: cargo test --locked
+
     - name: Build and Generate Site
       env:
         NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        REQUIRE_ASSET_OPTIMIZATION: '1'
         DATABASE_ID: ${{ secrets.DATABASE_ID }}
       run: cargo run --locked
 
     - name: Render TikZ and CircuitikZ as static SVG
       run: npm run circuits
+
+    - name: Check generated links
+      run: python scripts/check-links.py --manifest
 
     - name: Prepare static site for GitHub Pages and Vercel
       run: |

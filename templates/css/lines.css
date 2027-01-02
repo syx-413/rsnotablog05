@@ -41,7 +41,7 @@ html[data-style="lines"] {
   & .Navbar__Home svg { stroke-width: 1.4; }
   & .Navbar [data-style-toggle] { color: var(--accent); }
   & .Mast { border-bottom: 1px solid var(--accent); position: relative; }
-  & .Mast h1 { font: 400 clamp(46px, 7vw, 88px)/1.08 Georgia, serif; letter-spacing: -.055em; }
+  & .Mast h1 { font: 400 clamp(46px, 7vw, 88px)/1.08 var(--font-song); letter-spacing: -.055em; }
   & .Mast svg { stroke-width: 1.15; }
   & .Mast::after, & .Mast::before {
     content: "";
@@ -71,14 +71,13 @@ html[data-style="lines"] {
     border-radius: 0;
     transform: rotate(45deg);
   }
-  & .Lead h2, & .PostHead h1 { font-weight: 620; }
+  & .Lead h2 { font-weight: 620; }
   & .Journal .Lead__Link { color: var(--accent); border-bottom: 1px solid; }
   & .Archive__Head label { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
   & .Archive__Head label:focus-within { border-color: var(--accent); }
   & .Year { border-color: var(--accent); }
   & .Year h3 { font: 400 clamp(24px, 3vw, 36px)/1.2 var(--mono); }
   & .Entry + .Entry { border-top-style: dashed; }
-  & .Entry h4 { font-weight: 500; }
   & .Entry:hover { background: var(--accent-soft); }
   & .ArticleItem__Tags .ArticleItem__Tag {
     background: transparent;

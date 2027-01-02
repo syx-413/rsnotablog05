@@ -23,7 +23,11 @@
       <time datetime="{{ post.date }}">{{ post.date | split(pat="T") | first }}</time>
     {% endif %}
     {% for tag in post.tags %}
-      <a href="{{ rootPath }}/tag/{{ tag.slug }}.html" class="ArticleItem__Tag tag tag-{{ tag.color }}">{{ tag.name }}</a>
+      {% if linkedTags and tag.slug in linkedTags %}
+        <a href="{{ rootPath }}/tag/{{ tag.slug }}.html" class="ArticleItem__Tag tag tag-{{ tag.color }}">{{ tag.name }}</a>
+      {% else %}
+        <span class="ArticleItem__Tag tag tag-{{ tag.color }}">{{ tag.name }}</span>
+      {% endif %}
     {% endfor %}
   </div>
   {% endif %}

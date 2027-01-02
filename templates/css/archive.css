@@ -1,7 +1,7 @@
 .ArchivePage { width: min(960px, calc(100% - 64px)); padding-top: 108px; }
 .ArchivePage__Header { padding-bottom: 20px; }
 .ArchivePage__Header > a { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: var(--text-muted); font-size: 12px; }
-.ArchivePage__Header h1 { margin-top: 14px; font-size: 36px; font-weight: 600; letter-spacing: -.03em; }
+.ArchivePage__Header h1 { margin-top: 14px; font: 400 36px/1.3 var(--font-song); letter-spacing: -.03em; }
 .Archive__Title { display: flex; align-items: center; gap: 12px; }
 .Archive__Count { padding: 3px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font: 12px var(--mono); }
 .Archive__Topics { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 22px; }

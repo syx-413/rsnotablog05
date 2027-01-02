@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="{{ rootPath | default(value='.') }}/css/comments.css">
 </head>
 
-<body>
+<body{% if post.title | lower == "413’s website bar" %} class="BarPage"{% endif %}>
   {% include "partials/navbar.html" %}
   {% include "partials/postHeader.html" %}
   <main class="PageRoot">

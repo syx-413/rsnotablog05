@@ -5,12 +5,15 @@
 {% endif %}
 {% set plot = post.content is matching('class="language-(json5?|plaintext)">[^<]*plot(&quot;|&#39;)?[[:space:]]*:') %}
 {% set power = post.content is matching('class="language-(json5?|plaintext)">[^<]*circuit(&quot;|&#39;)?[[:space:]]*:') %}
+{% if wave or plot %}
+<script defer src="{{ rootPath | default(value='.') }}/assets/diagram-theme.js"></script>
+{% endif %}
 {% if wave or plot or power %}
 <script defer src="{{ rootPath | default(value='.') }}/assets/wavedrom/json5.min.js"></script>
 {% endif %}
 {% if plot %}
 <script defer src="{{ rootPath | default(value='.') }}/assets/plotly/plotly-basic.min.js"></script>
-<script defer src="{{ rootPath | default(value='.') }}/assets/plotly/signals.js"></script>
+<script defer src="{{ rootPath | default(value='.') }}/assets/plotly/signals.js?v=theme2"></script>
 {% endif %}
 {% if power %}
 <script defer src="{{ rootPath | default(value='.') }}/assets/svgjs/svg.min.js"></script>
@@ -29,5 +32,5 @@
 <script defer src="{{ rootPath | default(value='.') }}/assets/hdl.js"></script>
 {% endif %}
 {% if mermaid or wave or hdl %}
-<script defer src="{{ rootPath | default(value='.') }}/assets/mermaid.js"></script>
+<script defer src="{{ rootPath | default(value='.') }}/assets/mermaid.js?v=theme2"></script>
 {% endif %}

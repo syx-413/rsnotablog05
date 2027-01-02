@@ -1,17 +1,26 @@
 <nav class="PostNav" aria-label="文章导航">
-  <a class="PostNav__Back" href="{{ rootPath }}/index.html">返回首页</a>
+  <a class="PostNav__Back" href="{{ rootPath }}/index.html" aria-label="返回首页" title="返回首页">返回</a>
   <div class="PostNav__Jump">
-    <button type="button" data-edge="top" aria-label="回到顶部" title="回到顶部"><span>顶部</span></button>
-    <button type="button" data-edge="bottom" aria-label="直达底部" title="直达底部"><span>底部</span></button>
+    <button type="button" data-edge="top" aria-label="回到顶部" title="回到顶部"></button>
+    <button type="button" data-edge="bottom" aria-label="直达底部" title="直达底部"></button>
   </div>
-  {% if related %}
-    <strong>同标签文章</strong>
-    {% for item in related %}
-      <a href="{{ rootPath }}/{{ item.url }}">{{ item.title }}</a>
-    {% endfor %}
-  {% endif %}
-  {% if tagLink %}
-    <a class="PostNav__Tag" href="{{ rootPath }}/tag/{{ tagLink.slug }}.html">#{{ tagLink.name }}</a>
+  {% if related or tagLink %}
+    <button type="button" class="PostNav__More" popovertarget="post-related" aria-label="相关文章与标签" title="相关文章与标签" hidden>
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+        <circle cx="4" cy="9" r="1.2"/><circle cx="9" cy="9" r="1.2"/><circle cx="14" cy="9" r="1.2"/>
+      </svg>
+    </button>
+    <div class="PostNav__Links" id="post-related">
+      {% if related %}
+        <strong>同标签文章</strong>
+        {% for item in related %}
+          <a href="{{ rootPath }}/{{ item.url }}">{{ item.title }}</a>
+        {% endfor %}
+      {% endif %}
+      {% if tagLink %}
+        <a class="PostNav__Tag" href="{{ rootPath }}/tag/{{ tagLink.slug }}.html">#{{ tagLink.name }}</a>
+      {% endif %}
+    </div>
   {% endif %}
 </nav>
 <script>
@@ -25,9 +34,22 @@
       });
     });
 
+    const links = document.getElementById('post-related');
+    if (links && 'popover' in links) {
+      const desktop = matchMedia('(min-width: 1320px)');
+      const more = document.querySelector('.PostNav__More');
+      function updateRelated() {
+        links.toggleAttribute('popover', desktop.matches);
+        more.hidden = !desktop.matches;
+      }
+      updateRelated();
+      desktop.addEventListener('change', updateRelated);
+    }
+
     const link = document.querySelector('.PostNav__Back');
     if (history.length <= 1) return;
-    link.textContent = '返回上一页';
+    link.title = '返回上一页';
+    link.setAttribute('aria-label', link.title);
     link.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();

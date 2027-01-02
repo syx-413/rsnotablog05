@@ -214,7 +214,7 @@ pub fn render_embed(raw: &str) -> String {
     }
 }
 
-pub fn render_media(file: &File, kind: &str) -> String {
+pub fn render_media(renderer: &Html, file: &File, kind: &str) -> String {
     let (raw, rich_text) = match file {
         File::External(ext) => (
             ext.external.url.as_str(),
@@ -226,7 +226,7 @@ pub fn render_media(file: &File, kind: &str) -> String {
         ),
         _ => return render_embed(""),
     };
-    let note = Html::default().render_rich_text(rich_text);
+    let note = renderer.render_rich_text(rich_text);
     let Some(url) = web_url(raw) else {
         return render_embed("");
     };
@@ -510,16 +510,21 @@ mod tests {
     #[test]
     fn media_keeps_captions_and_a_link_outside_the_player() {
         for (kind, tag) in [("Video", "video"), ("Audio", "audio"), ("Pdf", "iframe")] {
-            let html = render_media(&file("https://example.org/media?x=1&y=2"), kind);
+            let html = render_media(
+                &Html::default(),
+                &file("https://example.org/media?x=1&y=2"),
+                kind,
+            );
             assert!(html.contains(&format!("<{tag}")));
             assert!(html.contains("<strong>A &amp; B</strong>"));
             assert!(html.contains("?x=1&amp;y=2"));
             assert!(html.contains("Embed__Footer"));
             assert!(!html.contains(" autoplay="));
         }
-        let html = render_media(&file(TRACKS[0]), "Audio");
+        let html = render_media(&Html::default(), &file(TRACKS[0]), "Audio");
         assert!(html.contains("<iframe") && !html.contains("<audio"));
         let html = render_media(
+            &Html::default(),
             &file("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
             "Video",
         );
@@ -597,16 +602,7 @@ mod tests {
             blocks.push(block("divider", "divider", json!({})));
             blocks.push(block("siren", "embed", json!({"url":SIREN})));
         }
-        let mut cache = crate::BlockCache {
-            renderer: Default::default(),
-            http: Client::new(),
-            rows: Default::default(),
-            visiting: Default::default(),
-            tab_group: 0,
-            toc_rendered: false,
-            children: Default::default(),
-            child_links: Default::default(),
-        };
+        let mut cache = crate::BlockCache::default();
         cache.rows.insert("note".into(), blocks.into());
         let (content, _) =
             crate::get_page_html(&notionrs::Client::new("unused"), "note", &[], &mut cache)

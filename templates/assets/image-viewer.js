@@ -50,7 +50,7 @@
     scale = 1;
     photo.alt = source.alt || '图片加载中';
     photo.style.width = '';
-    photo.src = source.currentSrc || source.src;
+    photo.src = source.src;
     zoom(1);
   }
 

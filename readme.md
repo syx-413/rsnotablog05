@@ -27,7 +27,7 @@
 
 ### 1. 准备工作
 
-确保你已经安装了 [Rust](https://www.rust-lang.org/tools/install) (Cargo)。
+安装 [Rust](https://www.rust-lang.org/tools/install)（Cargo）和 Node.js 22。字体及图片优化还需要 Python 3.12 或更高版本。
 
 ### 2. 配置 Notion
 
@@ -38,12 +38,32 @@
 
 ### 3. 运行生成
 
-在项目根目录下运行：
+首次构建时在项目根目录安装依赖。以下命令适用于 Linux 和 macOS。
 
 ```bash
-cd rsnotablog05
-cargo run
+npm ci --ignore-scripts
+python3 -m venv target/asset-venv
+target/asset-venv/bin/python -m pip install -r scripts/requirements-assets.txt
 ```
+
+每次生成后编译电路图并检查链接。
+
+```bash
+cargo run --locked && npm run circuits && python3 scripts/check-links.py --manifest
+```
+
+#### 站内链接和归档
+
+生成器先分页读取已发布文章并递归收集子页，再根据 Notion ID 解析文章、子页、标题和内容块的相对链接。找不到公开目标时保留原 Notion 链接。仅在归档里存在的标签会显示为链接，关闭 `inList` 的文章不会因标签被加入列表。
+
+`scripts/check-links.py --manifest` 按本次生成的 `target/site-pages.json` 检查站内链接、锚点、图片和缩略图。省略 `--manifest` 会扫描整个 `public/`，包括以往构建留下的文件。
+
+#### 增量缓存与资源优化
+
+- 每次读取最新页面元数据。编辑时间未变时从 `target/notion-blocks/v1/` 复用内容块列表，重新渲染模板、目录和链接。包含子页面、同步块或临时签名文件的列表会重新请求。需要忽略内容缓存时运行 `NOTION_FORCE_REFRESH=1 cargo run --locked`。
+- 内容缓存包含 Notion 原始数据，仅保存在本地构建目录。不要上传或发布 `target/`。GitHub Actions 跨运行复用图片、字体、缩略图和电路图缓存，不共享原始内容块。
+- 生成器优先使用 `target/asset-venv` 中的 Python，否则调用系统 Python。根据首页、归档、标签页、文章标题和导航的实际用字生成 WOFF2 字体子集。符合条件的本地图片会生成 640 和 1280 像素宽的 WebP 候选，放大查看仍使用原图。衍生文件缓存位于 `target/asset-cache/`。
+- 缺少 Python 依赖时本地保留原字体和图片。设置 `REQUIRE_ASSET_OPTIMIZATION=1` 可将优化失败视为构建失败，GitHub Actions 默认启用此选项。
 
 ### 4. 预览与部署
 
@@ -188,7 +208,7 @@ rsnotablog05/
 - [x] 标签分类页生成
 - [x] 静态资源自动拷贝
 - [x] 页面图标提取 (Emoji/Image)
-- [ ] 增量构建 (缓存机制)
+- [x] 本地增量抓取和资源缓存
 - [ ] RSS / Atom Feed 生成
 - [ ] SEO 优化 (Sitemap, Meta tags)
 

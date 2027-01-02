@@ -345,8 +345,12 @@
       } else if (location.href !== url.href) {
         history.replaceState({ musicShell: true }, '', url.href);
       }
-      if (['light', 'dark'].includes(message.theme)) window.__applyTheme?.(message.theme, false);
-      if (['moss', 'lines'].includes(message.style)) document.documentElement.dataset.style = message.style;
+      const state = document.documentElement.dataset;
+      const styleChanged = ['moss', 'lines'].includes(message.style) && state.style !== message.style;
+      if (styleChanged) state.style = message.style;
+      if (['light', 'dark'].includes(message.theme) && (styleChanged || state.theme !== message.theme)) {
+        window.__applyTheme?.(message.theme, false);
+      }
     } else if (message?.type === 'music:track') {
       const next = tracks.findIndex(track => track.src === message.src);
       if (next >= 0) { setMode('native'); selectTrack(next, message.time, true); openPanel(true); }

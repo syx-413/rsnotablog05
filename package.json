@@ -6,6 +6,6 @@
   },
   "scripts": {
     "circuits": "node scripts/render-circuits.cjs",
-    "test": "node scripts/test-signals.cjs && node scripts/test-circuits.cjs"
+    "test": "node scripts/test-signals.cjs && node scripts/test-diagram-theme.cjs && node scripts/test-circuits.cjs"
   }
 }
